@@ -1,0 +1,136 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#091024" />
+    <title>星芯远征 · CodePlayground</title>
+    <link rel="icon" href="robot.svg" />
+    <link rel="stylesheet" href="game.css" />
+    <link rel="preload" as="image" href="game-night.webp" />
+    <script defer src="game-levels.js"></script>
+    <script defer src="game-engine.js"></script>
+    <script defer src="game-board.js"></script>
+    <script defer src="game-store.js"></script>
+    <script defer src="game.js"></script>
+  </head>
+  <body>
+    <header>
+      <div class="frame top">
+        <a href="index.html" class="back" aria-label="返回课堂"
+          ><i data-icon="back"></i><span>返回课堂</span></a
+        >
+        <div class="logo"><img src="robot.svg" width="34" height="34" alt="" />星芯<span>远征</span></div>
+        <div class="tally" title="已获得的评级星星">
+          <i data-icon="star"></i><b id="totalStars">0</b><span>/ 48</span>
+        </div>
+        <button class="icon-button" id="audio" aria-label="音效" aria-pressed="false" title="开启音效">
+          <i data-icon="mute"></i>
+        </button>
+        <button class="sub" id="map" aria-label="关卡地图"><i data-icon="map"></i><span>关卡地图</span></button>
+      </div>
+    </header>
+
+    <main class="frame">
+      <p role="alert" id="storageNotice" hidden></p>
+      <div class="mission">
+        <div>
+          <div class="world"><span id="worldName"></span><span class="path" id="path"></span></div>
+          <h1 tabindex="-1"><span id="number"></span><span id="levelName"></span></h1>
+        </div>
+        <p class="objective" id="objective"></p>
+      </div>
+
+      <div class="playfield">
+        <section class="scene" aria-label="探险地图">
+          <div class="viewport">
+            <canvas id="board" role="img" width="360" height="240" aria-describedby="terrain"
+              >机器人探险地图</canvas
+            >
+            <pre class="sr" id="terrain"></pre>
+            <div class="counter" aria-label="收集进度">
+              <i data-icon="star"></i><span id="collected"></span>
+            </div>
+            <button id="speed" class="counter" title="切换运行速度" aria-label="运行速度">
+              <i data-icon="speed"></i><span>1×</span>
+            </button>
+          </div>
+          <div class="message">
+            <img src="robot.svg" width="30" height="30" alt="" />
+            <div id="feedback" role="status"></div>
+            <button id="hint"><i data-icon="bulb"></i>提示</button>
+          </div>
+        </section>
+
+        <section class="console" aria-label="编排指令">
+          <div class="row">
+            <h2><i data-icon="pad"></i>指令台</h2>
+            <button id="help" class="link"><i data-icon="help"></i>玩法</button>
+          </div>
+          <div id="palette">
+            <button class="move" data-add="F"><i data-icon="forward"></i>前进</button>
+            <button class="move" data-add="L"><i data-icon="left"></i>左转</button>
+            <button class="move" data-add="R"><i data-icon="right"></i>右转</button>
+            <div class="loop" hidden>
+              <button id="repeat"><i data-icon="loop"></i><span>重复</span></button>
+              <select aria-label="重复次数" id="times">
+                <option value="2">2 次</option>
+                <option value="3">3 次</option>
+                <option value="4">4 次</option>
+                <option value="5">5 次</option>
+                <option value="6">6 次</option>
+              </select>
+            </div>
+            <button data-add="A" hidden>调用 A</button>
+            <button data-add="IL" hidden><i data-icon="left"></i>没路就左转</button>
+            <button data-add="IR" hidden><i data-icon="right"></i>没路就右转</button>
+          </div>
+          <section class="program">
+            <div class="row">
+              <h3>行动序列 <span id="budget"></span></h3>
+              <div class="tools">
+                <button id="undo" class="icon-button" title="撤销" aria-label="撤销">
+                  <i data-icon="undo"></i>
+                </button>
+                <button id="clear" class="icon-button" title="清空当前序列" aria-label="清空当前序列">
+                  <i data-icon="trash"></i>
+                </button>
+              </div>
+            </div>
+            <div id="lanes">
+              <div class="lane" id="mainLane">
+                <button data-scope="main">主程序</button>
+                <div id="mainSlots" class="slots"></div>
+              </div>
+              <div class="lane" id="fnLane" hidden>
+                <button data-scope="fn">函数 A</button>
+                <div id="fnSlots" class="slots"></div>
+              </div>
+            </div>
+            <p id="editNote"></p>
+          </section>
+          <div class="row run-info">
+            <button id="showCode" class="link"><i data-icon="code"></i>看代码</button>
+            <button class="link" id="goals" aria-label="三星目标"><span id="rating"></span>三星目标</button>
+          </div>
+          <div class="actions">
+            <button class="primary" id="run"><i data-icon="play"></i>运行</button>
+            <button class="sub" id="step"><i data-icon="step"></i>单步</button>
+            <button class="sub" id="reset" title="机器人回到起点，保留指令" aria-label="回到起点">
+              <i data-icon="reset"></i>
+            </button>
+          </div>
+        </section>
+      </div>
+      <noscript>请打开浏览器的 JavaScript 功能后再开始探险。</noscript>
+    </main>
+
+    <dialog id="popup" aria-labelledby="dialogTitle">
+      <div class="row dialog-head">
+        <h2 id="dialogTitle"></h2>
+        <button id="close" class="icon-button" aria-label="关闭"><i data-icon="close"></i></button>
+      </div>
+      <div id="content"></div>
+    </dialog>
+  </body>
+</html>
