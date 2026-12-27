@@ -5,14 +5,15 @@
     <meta name="viewport" content="width=device-width,initial-scale=1" />
     <meta name="theme-color" content="#091024" />
     <title>星芯远征 · CodePlayground</title>
-    <link rel="icon" href="robot.svg" />
-    <link rel="stylesheet" href="game.css?v=29519e3ab803" />
+    <link rel="icon" href="game-bot.svg" />
+    <link rel="stylesheet" href="game.css?v=0b25a61d66c0" />
     <link rel="preload" as="image" href="game-night.webp" />
     <script defer src="game-levels.js?v=464b0ca4bcad"></script>
     <script defer src="game-engine.js?v=59e0f74be711"></script>
-    <script defer src="game-board.js?v=332050147c56"></script>
+    <script defer src="game-landscape.js?v=ae98cd2edd65"></script>
+    <script defer src="game-board.js?v=5d5ca3858627"></script>
     <script defer src="game-store.js?v=631f0c169f1e"></script>
-    <script defer src="game.js?v=51dc9887dabb"></script>
+    <script defer src="game.js?v=a900ed595ea1"></script>
   </head>
   <body>
     <header>
@@ -20,7 +21,7 @@
         <a href="index.html" class="back" aria-label="返回课堂"
           ><i data-icon="back"></i><span>返回课堂</span></a
         >
-        <div class="logo"><img src="robot.svg" width="34" height="34" alt="" />星芯<span>远征</span></div>
+        <div class="logo"><img src="game-bot.svg" width="34" height="34" alt="" />星芯<span>远征</span></div>
         <div class="tally" title="已获得的评级星星">
           <i data-icon="star"></i><b id="totalStars">0</b><span>/ 48</span>
         </div>
@@ -56,7 +57,7 @@
             </button>
           </div>
           <div class="message">
-            <img src="robot.svg" width="30" height="30" alt="" />
+            <img src="game-bot.svg" width="30" height="30" alt="" />
             <div id="feedback" role="status"></div>
             <button id="hint"><i data-icon="bulb"></i>提示</button>
           </div>

@@ -20,7 +20,6 @@ body::before {
   content:''; position:fixed; inset:0; z-index:-1;
   background:url('game-night.webp') center bottom/100% 100% no-repeat;
   top:64px;
-  image-rendering:pixelated;
 }
 button, select, a { color:inherit; font:inherit; touch-action:manipulation; cursor:pointer; }
 button,a { display:inline-flex; align-items:center; justify-content:center; gap:8px; }
@@ -74,7 +73,7 @@ h1 {font-size:clamp(26px,2.4vw,34px);line-height:1.35;margin-top:6px;display:fle
 }
 .scene {display:flex; flex-direction:column; padding:7px 7px 0; align-self:start; background:#121e36;}
 .viewport {position:relative;border-radius:12px;overflow:hidden;background:#102740}
-canvas { display:block; width:100%; height:auto; aspect-ratio:3/2;image-rendering:pixelated }
+canvas { display:block; width:100%; height:auto; aspect-ratio:3/2 }
 .counter {
   position:absolute;top:14px;gap:7px; background:#0a1429e8;border:1px solid #acdbff55;
   box-shadow:0 3px 8px #07112755; border-radius:9px; font:700 16px var(--mono);padding:8px 11px;

@@ -1,512 +1,253 @@
-// Pixel-space artwork: bake terrain once per map; animate only the actors and lights.
+// The simulation uses 9 × 6 cells. The renderer uses a 360 × 240 design space,
+// independently rasterized for the physical pixels available on this display.
 function createQuestBoard(canvas) {
   'use strict';
   const tile = 40,
     width = tile * 9,
     height = tile * 6;
   const backdrop = document.createElement('canvas');
-  canvas.width = backdrop.width = width;
-  canvas.height = backdrop.height = height;
-  const front = canvas.getContext('2d', { alpha: false });
+  const terrain = backdrop.getContext('2d', { alpha: false });
+  const ctx = canvas.getContext('2d', { alpha: false });
   const reduced = matchMedia('(prefers-reduced-motion: reduce)');
   const ink = '#101835';
-  const themes = [
-    {
-      soil: ['#133d43', '#16544a', '#20634b', '#287450', '#3d8752', '#86ba52'],
-      leaves: ['#0b293a', '#0c4042', '#0d6051', '#188462', '#48ae63', '#9cd858'],
-      water: ['#104674', '#105986', '#10769b', '#20a2b3', '#6ce2d4'],
-      stone: ['#172b3d', '#31535a', '#55837b', '#8eae89', '#c7dca7', '#eff5c4'],
-      flower: '#ffb764',
-      light: '#ffef86',
-    },
-    {
-      soil: ['#555035', '#88843f', '#a8a352', '#bfc05b', '#dbd773', '#ffe88a'],
-      leaves: ['#073b46', '#0b5a52', '#188564', '#46aa4f', '#a1d950', '#f9f78b'],
-      water: ['#15518c', '#14679d', '#0d88ac', '#19bcc2', '#97fff0'],
-      stone: ['#242342', '#694755', '#b47956', '#dfae78', '#ffe1a3', '#fff6d4'],
-      flower: '#ff6245',
-      light: '#dbffff',
-    },
-    {
-      soil: ['#252454', '#342f67', '#45397f', '#58418b', '#704d9c', '#b682cc'],
-      leaves: ['#1c1c4a', '#393373', '#594591', '#8862bc', '#c887dc', '#f1b5e7'],
-      water: ['#191a47', '#252564', '#35358f', '#5551ad', '#9b91ff'],
-      stone: ['#1c1a40', '#4d3b6e', '#836299', '#b090cf', '#ddc5f1', '#ffebff'],
-      flower: '#ff8fbb',
-      light: '#fabdff',
-    },
-    {
-      soil: ['#111c44', '#142456', '#1a2f64', '#203d77', '#2c5792', '#5296bb'],
-      leaves: ['#0d1639', '#172958', '#203b80', '#275ca0', '#4394bf', '#6eddd8'],
-      water: ['#060e29', '#0a1436', '#101d49', '#1c3264', '#456ab0'],
-      stone: ['#111838', '#27406c', '#4075a2', '#739cbe', '#a4ddea', '#d2fffa'],
-      flower: '#6cf8ff',
-      light: '#9affe8',
-    },
-  ];
-  let ctx,
-    level,
-    state,
-    theme,
-    world,
-    transition,
-    request,
-    seed,
-    destroyed = false;
-  let ripples, sparks, goals, crystals;
-  let lastPaint = 0;
+  let level, state, world, transition, request, landscape, resolution;
+  let destroyed = false,
+    lastPaint = 0;
 
-  // A map always grows the same forest, including after a retry.
-  function random(n) {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return Math.floor((seed / 4294967296) * n);
+  // Keep both layers at the same resolution. A zoomed-in tab has a hard
+  // limit of ~3.1 megapixels per layer to bound memory and fill rate.
+  function fit() {
+    const cssWidth = canvas.getBoundingClientRect().width;
+    if (!cssWidth) return false;
+    const pixels = Math.min(2160, Math.max(width, 3 * Math.ceil((cssWidth * devicePixelRatio) / 3)));
+    if (pixels === canvas.width && landscape) return false;
+    const scale = pixels / width;
+    canvas.width = backdrop.width = pixels;
+    canvas.height = backdrop.height = (pixels * 2) / 3;
+    terrain.setTransform(scale, 0, 0, scale, 0, 0);
+    ctx.setTransform(scale, 0, 0, scale, 0, 0);
+    return true;
   }
-  function box(x, y, w, h, color) {
-    ctx.fillStyle = color;
-    ctx.fillRect(Math.round(x), Math.round(y), w, h);
-  }
-  function bevel(x, y, w, h, r, color) {
-    box(x + r, y, w - r * 2, h, color);
-    box(x, y + r, w, h - r * 2, color);
-    for (let i = 1; i < r; i++) {
-      box(x + r - i, y + i, w - 2 * (r - i), h - 2 * i, color);
+  function refresh() {
+    if (!destroyed && level && fit()) {
+      landscape = drawQuestLandscape(terrain, level, world, tile);
+      paint(performance.now());
     }
   }
+  const observer = new ResizeObserver(refresh);
+  observer.observe(canvas);
+  // Moving a window to another display can change DPR without changing CSS width.
+  function watchResolution() {
+    resolution = matchMedia('(resolution: ' + devicePixelRatio + 'dppx)');
+    resolution.addEventListener('change', watchResolution, { once: true });
+    refresh();
+  }
+  watchResolution();
+
   function glow(x, y, r, color) {
     const g = ctx.createRadialGradient(x, y, 0, x, y, r);
     g.addColorStop(0, color);
     g.addColorStop(1, color.slice(0, 7) + '00');
-    box(x - r, y - r, 2 * r, 2 * r, g);
+    ctx.fillStyle = g;
+    ctx.fillRect(x - r, y - r, 2 * r, 2 * r);
   }
   function sparkle(x, y, r, color) {
-    box(x - r, y, 2 * r + 1, 1, color);
-    box(x, y - r, 1, 2 * r + 1, color);
-  }
-  function land(x, y) {
-    return level.grid[Math.max(0, Math.min(5, y))][Math.max(0, Math.min(8, x))] === '#' ? 1 : 0;
-  }
-
-  // Sample a continuous coastline between the wilderness cells. The lower
-  // contour adds a vertical bank so the grassy islands stand above the stream.
-  function shore(x, y) {
-    const u = x / tile - 0.5,
-      v = y / tile - 0.5;
-    const i = Math.floor(u),
-      j = Math.floor(v);
-    const a = u - i,
-      b = v - j;
-    return (
-      (land(i, j) * (1 - a) + land(i + 1, j) * a) * (1 - b) +
-      (land(i, j + 1) * (1 - a) + land(i + 1, j + 1) * a) * b +
-      0.035 * Math.sin(x * 0.31 + y * 0.52) +
-      0.07 * Math.sin(y * 0.14 - x * 0.24)
-    );
-  }
-  function terrain() {
-    const { soil, water, leaves } = theme;
-    const field = [];
-    // Upload the terrain in one pass. Each sample paints a pair of pixels
-    // and the row is doubled, so the texture stays coarser than the sprites.
-    const terrainImage = ctx.createImageData(width, height);
-    const pixels = terrainImage.data;
-    const swatches = {};
-    for (const color of [...soil, ...water]) {
-      const rgb = color
-        .slice(1)
-        .match(/../g)
-        .map((hex) => parseInt(hex, 16));
-      swatches[color] = new Uint8ClampedArray([...rgb, 255, ...rgb, 255]);
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.moveTo(x, y - r);
+    for (let i = 0; i < 4; i++) {
+      const a = (i * Math.PI) / 2;
+      ctx.quadraticCurveTo(x, y, x + r * Math.cos(a), y + r * Math.sin(a));
     }
-    for (let y = 0; y < height; y += 2) {
-      const row = [];
-      for (let x = 0; x < width; x += 2) {
-        const edge = shore(x, y);
-        row.push(edge);
-        const depth = Math.max(edge, field.at(-1)?.[x / 2] || 0, field.at(-2)?.[x / 2] || 0);
-        const pattern = Math.sin(x * 0.06 + y * 0.13) + Math.sin(x * 0.13 - y * 0.09);
-        let color;
-        if (edge > 0.48) {
-          color = edge < 0.55 ? soil[5] : soil[pattern > 0.9 ? 4 : pattern > -0.4 ? 3 : 2];
-        } else if (depth > 0.48) color = soil[0];
-        else if (depth > 0.38) color = water[4];
-        else if (edge > 0.23) color = water[3];
-        else color = water[pattern > 0.65 ? 2 : 1];
-        pixels.set(swatches[color], (y * width + x) * 4);
-      }
-      pixels.copyWithin((y + 1) * width * 4, y * width * 4, (y + 1) * width * 4);
-      field.push(row);
-    }
-    ctx.putImageData(terrainImage, 0, 0);
-    for (let i = 0; i < 1120; i++) {
-      const x = random(width),
-        y = random(height);
-      const terrain = shore(x, y);
-      if (terrain > 0.53) {
-        const light = soil[random(3) + 3];
-        box(x, y, 4 + random(3), 2, soil[1]);
-        box(x + 1, y - 1, 3, 2, light);
-        box(x, y - 2, 1, 2, light);
-        if (!random(3)) box(x + 3, y - 3, 2, 3, light);
-        if (!random(9)) {
-          box(x, y - 4, 3, 3, theme.flower);
-          box(x, y - 4, 2, 1, '#fff2bb');
-        }
-      } else if (terrain < 0.24 && world !== 3) {
-        box(x, y, random(9) + 1, 1 + random(2), water[random(3)]);
-        if (!random(9)) {
-          const phase = random(10);
-          if (x % tile < 26 && level.grid[Math.floor(y / tile)][Math.floor(x / tile)] === '~')
-            ripples.push([x, y, phase]);
-        }
-        if (!random(35) && world === 0) {
-          bevel(x - 5, y, 10, 5, 1, leaves[1]);
-          bevel(x - 5, y - 1, 10, 4, 1, leaves[4]);
-          box(x - 3, y - 1, 5, 1, leaves[5]);
-          box(x - 1, y + 1, 2, 2, water[1]);
-          if (random(2)) sparkle(x + 1, y - 2, 2, '#ffb8ca');
-        }
-      } else if (world === 3 && !random(4)) {
-        sparkle(x, y, random(10) ? 0 : 1, random(2) ? '#adbeff' : '#6376ba');
-      }
-    }
+    ctx.fill();
   }
 
-  function bush(x, y, r) {
-    const c = theme.leaves;
-    bevel(x - r, y - 3, 2 * r, 6, 3, c[0]);
-    for (const [a, b] of [
-      [-1, 0],
-      [1, 0],
-      [0, -1],
-    ]) {
-      const i = x + Math.round(a * r * 0.5) - 5,
-        j = y + Math.round(b * r * 0.48) - 8;
-      bevel(i, j, 11, 10, 3, c[1]);
-      bevel(i, j, 10, 8, 3, c[2]);
-      bevel(i, j, 8, 6, 2, c[3 + random(2)]);
-      box(i + 2, j, 4, 2, c[5]);
-      box(i, j + 2, 2, 2, c[4]);
-      if (!random(2)) box(i + 6, j + 3, 2, 2, theme.flower);
+  // Cache the fixed vector outlines. The pennant's moving edges use fresh paths.
+  const spritePaths = new Map();
+  function sprite(path, fill, edge, weight = 1) {
+    if (typeof path === 'string') {
+      if (!spritePaths.has(path)) spritePaths.set(path, new Path2D(path));
+      path = spritePaths.get(path);
+    }
+    if (fill) {
+      ctx.fillStyle = fill;
+      ctx.fill(path);
+    }
+    if (edge) {
+      ctx.strokeStyle = edge;
+      ctx.lineWidth = weight;
+      ctx.stroke(path);
     }
   }
-
-  function pine(x, y, h) {
-    const c = theme.leaves;
-    bevel(x - 8, y - 5, 22, 8, 3, '#09172f77');
-    box(x - 4, y - 12, 8, 13, c[0]);
-    box(x - 2, y - 9, 4, 9, '#69403c');
-    box(x - 2, y - 7, 2, 6, '#ba7350');
-    // Draw each bough from the tips inward, with sun on its left edge.
-    for (let k = 0; k < 3; k++) {
-      const r = Math.round(h * (0.38 - k * 0.06));
-      const base = y - 7 - Math.round(k * h * 0.23);
-      const rows = Math.floor(h * 0.19);
-      for (let j = 0; j < rows; j++) {
-        const w = Math.ceil(r * (1 - j / rows));
-        const a = x - w,
-          b = base - j * 2;
-        box(a - 1, b, 2 * w + 2, j === 0 ? 3 : 2, c[0]);
-        box(a, b, 2 * w, 2, c[1]);
-        box(a, b, Math.max(1, Math.ceil(w * 1.56)), 2, c[2]);
-        box(a, b, w + random(2), 2, c[3]);
-        box(a, b, Math.ceil(w * 0.48) + 1, 2, c[4]);
-        if (random(3)) box(a, b, 2, 2, c[5]);
-        if (!j) {
-          for (let i = -w; i < w - 2; i += 4) {
-            const len = random(3) + 1;
-            box(x + i, b + 1, 3, len + 1, c[0]);
-            box(x + i, b + 1, 2, len, c[i < 0 ? 3 : 1]);
-          }
-        } else if (w > 5) {
-          box(x + random(w) - 3, b, 2, 3, c[2]);
-          box(x - w + random(w), b - 1, 2, 2, c[4]);
-        }
-      }
-    }
+  function oval(x, y, rx, ry, fill, edge, weight) {
+    const path = new Path2D();
+    path.ellipse(x, y, rx, ry, 0, 0, 2 * Math.PI);
+    sprite(path, fill, edge, weight);
+  }
+  function enamel(top, bottom, ...colors) {
+    const g = ctx.createLinearGradient(0, top, 0, bottom);
+    colors.forEach((c, i) => g.addColorStop(i / (colors.length - 1), c));
+    return g;
   }
 
-  function palm(x, y) {
-    const c = theme.leaves;
-    bevel(x - 7, y, 14, 4, 2, '#2c294e66');
-    for (let j = 0; j < 9; j++) {
-      const a = x + Math.floor(j * j * 0.073) - 4,
-        b = y - j * 3;
-      box(a, b, 6, 4, '#653844');
-      box(a + 1, b, 4, 3, '#ae633f');
-      box(a + 1, b, 2, 2, '#ffbe68');
-    }
-    // Three curling fronds spread from each side of the trunk.
-    for (const sign of [-1, 1]) {
-      for (const [length, slope] of [
-        [13, -0.57],
-        [18, 0.08],
-        [10, 0.93],
-      ]) {
-        for (let i = 0; i < length; i++) {
-          const u = x + 4 + sign * i;
-          const f = i / length;
-          const v = y - 25 + Math.round(f * (f - 1) * 22 + i * slope);
-          const len = 2 + Math.round(Math.sin(f * Math.PI) * 7) - (i % 4 === 3 ? 2 : 0);
-          box(u, v, 1, len + 1, c[0]);
-          box(u, v, 1, len, c[2]);
-          box(u, v, 1, Math.ceil(len * 0.6), c[3]);
-          box(u, v, 1, 2, c[4]);
-          if (i < length * 0.65) box(u, v, 1, 1, c[5]);
-        }
-      }
-      bevel(x + sign * 2, y - 24, 5, 5, 1, '#703c39');
-      box(x + sign * 2 + 1, y - 24, 2, 2, '#e99548');
-    }
-  }
-
-  function rocks(x, y) {
-    const c = world === 2 ? theme.leaves : ['#14243a', '#243d54', '#405671', '#577485', '#98aaa3', '#b6cdc1'];
-    for (const i of [2, 0, 1]) {
-      const r = 5 + random(5);
-      const a = x - 16 + i * 8,
-        b = y - r * 2 - (i === 2 ? 5 : 0);
-      const h = world === 2 ? r * 3 : r * 2;
-      bevel(a, b, 2 * r, h, 3, c[0]);
-      bevel(a + 1, b + 1, 2 * r - 2, h - 3, 3, c[1]);
-      bevel(a + 1, b + 1, r + 1, h - 4, 2, c[2]);
-      bevel(a + 1, b + 1, r + 2, r - 1, 2, c[3]);
-      box(a + 3, b + 1, r - 1, 2, c[4]);
-      box(a + 1, b + 3, 2, 2, c[5]);
-    }
-  }
-
-  function ruin(x, y) {
-    const c = theme.leaves;
-    bevel(x - 9, y - 30, 18, 30, 3, c[0]);
-    box(x - 7, y - 30, 14, 28, c[1]);
-    box(x - 7, y - 30, 3, 28, c[3]);
-    for (const b of [y - 31, y - 6]) {
-      bevel(x - 12, b, 24, 7, 2, c[0]);
-      bevel(x - 11, b, 22, 4, 1, c[3]);
-      box(x - 10, b, 18, 1, c[4]);
-    }
-    glow(x, y - 16, 14, '#52edff6b');
-    for (let j = -4; j <= 4; j++) {
-      const r = 4 - Math.abs(j);
-      box(x - r, y - 16 + j, 2, 1, c[5]);
-      box(x + r, y - 16 + j, 2, 1, c[5]);
-    }
-  }
-
-  function slab(x, y, cell) {
-    const c = theme.stone;
-    bevel(x - 19, y - 15, 39, 38, 3, '#08173377');
-    bevel(x - 20, y - 20, 40, 41, 3, c[0]);
-    bevel(x - 19, y - 18, 38, 38, 2, c[1]);
-    for (let j = 0; j < 4; j++) {
-      const edge = x - 18 + j * 9;
-      box(edge, y + 13, 8, 4 + random(3), c[2]);
-      box(edge, y + 13, 3, 5, c[3]);
-    }
-    bevel(x - 19, y - 19, 38, 34, 2, c[3]);
-    bevel(x - 18, y - 18, 36, 30, 2, c[4]);
-    box(x - 16, y - 18, 32, 2, c[5]);
-    box(x - 18, y - 16, 2, 24, c[5]);
-    for (let j = 0; j < 5; j++) {
-      const u = x - 14 + random(27),
-        v = y - 13 + random(21);
-      box(u, v, 2 + random(4), 2, j % 2 ? c[5] : c[3]);
-    }
-    for (const i of [-1, 1]) {
-      box(x + i * 14 - 1, y - 14, 2, 2, c[3]);
-      box(x + i * 14 - 1, y + 8, 2, 2, c[3]);
-    }
-    if (cell === '*') crystals.push([x, y]);
-    if (cell === 'G') goals.push([x, y]);
-  }
-
-  function scenery() {
-    ctx = backdrop.getContext('2d', { alpha: false });
-    seed = world + 1;
-    for (const row of level.grid) {
-      for (const cell of row) seed = Math.imul(seed, 31) + cell.charCodeAt(0);
-    }
-    ripples = [];
-    crystals = [];
-    goals = [];
-    sparks = [];
-    terrain();
-    const tiles = [];
-    level.grid.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        const x = i * tile + 20,
-          y = j * tile + 20;
-        if (row[i] === '#') {
-          const variation = random(10);
-          const a = x - 4 + random(10),
-            b = y + 9 + random(8);
-          if (variation < 2) rocks(a, b);
-          else if (variation < 4) bush(a, b - 5, 10);
-          else if (world === 1) palm(a, b);
-          else if (world === 3 && variation < 8) ruin(a, b);
-          else pine(a, b, 32 + random(12));
-          if (random(3)) bush(a - 16 + random(30), b + 4, 6);
-        } else if (row[i] !== '~') tiles.push([x, y, row[i]]);
-      }
-    });
-    for (let i = 0; i < 42; i++) {
-      const x = random(width),
-        y = random(height);
-      if ('#~'.includes(level.grid[Math.floor(y / tile)][Math.floor(x / tile)])) {
-        sparks.push([x, y, random(35)]);
-      }
-    }
-    const shade = ctx.createRadialGradient(180, 120, 50, 180, 120, 220);
-    shade.addColorStop(0, '#090f2b00');
-    shade.addColorStop(1, '#080a2aa8');
-    box(0, 0, width, height, shade);
-    if (world !== 3) {
-      for (const u of [62, 94, 210, 300]) {
-        for (let y = 0; y < 158; y += 2) {
-          ctx.globalAlpha = (1 - y / 158) * 0.08;
-          box(u - y * 0.56, y, u === 94 ? 9 : 27, 2, '#fff69f');
-        }
-      }
-      ctx.globalAlpha = 1;
-    }
-    tiles.forEach(([x, y]) => bevel(x - 21, y - 18, 43, 43, 3, '#06163473'));
-    tiles.forEach((args) => slab(...args));
-  }
-
-  const star = [
-    '         ###         ',
-    '        #yyy#        ',
-    '        #wyj#        ',
-    '       #wwyyj#       ',
-    '       #wyyyj#       ',
-    ' ######wyyyyj######  ',
-    ' #wwwwwyyyyyyyyyyj## ',
-    ' #wyyyyyyyyyyyyyjjj# ',
-    '  #wyyyyyyyyyyyjjj#  ',
-    '   #wyyyyyyyyyjjj#   ',
-    '    #yyyyyyyyjjj#    ',
-    '     #yyyyyyyjj#     ',
-    '     #yyyyyyyyj#     ',
-    '    #wyyyyyyyyjj#    ',
-    '    #wyjyjjjyjjj#    ',
-    '    #yjjj###jjjj#    ',
-    '   #jjj##   ##jjj#   ',
-    '   #j##       ##j#   ',
-    '   ##           ##   ',
-  ];
   function jewel(x, y, t) {
-    bevel(x - 7, y + 6, 14, 4, 2, '#54405759');
-    y += Math.round(Math.sin(t * 3 + x) * 2) - 7;
-    glow(x, y, 23, '#ffc432ce');
-    const colors = { '#': '#783527', w: '#fffeba', y: '#ffdf25', j: '#f58919' };
-    star.forEach((row, j) => {
-      for (let i = 0; i < row.length; i++) {
-        if (row[i] !== ' ') box(x + i - 10, y + j - 9, 1, 1, colors[row[i]]);
-      }
-    });
-    sparkle(x - 4, y - 2, 2, '#fffce1');
-    sparkle(x + 10, y - 8, Math.round(1 + Math.sin(t * 4)), '#fffcef');
-    sparkle(x - 11, y + 4, Math.round(1 - Math.sin(t * 4)), '#fffcef');
+    ctx.save();
+    ctx.translate(x, y);
+    const bob = Math.sin(t * 3 + x + y);
+    oval(0, 8, 7 - bob, 1.8, '#5c382c44');
+    ctx.translate(0, -5 - bob * 1.5);
+    glow(0, 0, 20, '#ffbc32d6');
+    ctx.lineJoin = 'round';
+    const outline =
+      'M-1.3 -10 Q0 -12.7 1.3 -10 L4.1 -5 10 -4 Q12.7 -3.5 10.7 -1.5 L6.5 2.8 7.4 8.5 Q7.8 11.4 5.4 10 L0 7.2 -5.4 10 Q-7.8 11.4 -7.4 8.5 L-6.5 2.8 -10.7 -1.5 Q-12.7 -3.5 -10 -4 L-4.1 -5 Z';
+    ctx.translate(0, 1);
+    sprite(outline, '#d0520e', '#76311e', 1.7);
+    ctx.translate(0, -1);
+    sprite(outline, enamel(-10, 10, '#ffffc1', '#ffea54', '#ff9b13'), '#a24a0b', 1.2);
+    sprite('M0 -10 3.7 -4.1 10 -3 0 0 -6.4 8.6 -5.3 2.4Z', '#ffd425');
+    sprite('M0 0 3.7 -4.1 10 -3 5.3 2.4 6.4 8.6 0 6Z', '#ffae10');
+    sprite('M0 0 5.3 2.4 6.4 8.6Z M0 0 -6.4 8.6 0 6Z M0 0 3.7 -4.1 0 -10Z', '#ff8311');
+    sprite('M0 -10 -3.7 -4.1 -10 -3 0 0Z M0 0 10 -3 5.3 2.4Z', '#fff88a');
+    sprite('M-3.7 -4.1 0 -10 0 0Z M-5.3 2.4 0 0 -6.4 8.6Z', '#ffec32');
+    for (const [u, v, r] of [
+      [-4, -3.7, 3],
+      [10, -9, 1.9 + bob],
+      [-11, 5, 1.7 - bob],
+    ]) {
+      ctx.save();
+      ctx.translate(u, v);
+      ctx.scale(r, r);
+      sprite('M0 -1 Q.1 -.1 1 0 Q.1 .1 0 1 Q-.1 .1 -1 0 Q-.1 -.1 0 -1', '#fff');
+      ctx.restore();
+    }
+    ctx.restore();
   }
 
   function flag(x, y, t) {
-    bevel(x - 12, y + 5, 24, 7, 2, ink);
-    bevel(x - 11, y + 4, 22, 5, 2, '#53658b');
-    bevel(x - 8, y + 2, 16, 5, 1, '#9db4cf');
-    box(x - 7, y + 2, 13, 2, '#e8f2f8');
-    box(x - 6, y - 18, 4, 23, ink);
-    box(x - 5, y - 18, 1, 22, '#f4efc7');
-    for (let i = 0; i < 18; i++) {
-      const h = Math.round(7 * (1 - i / 18));
-      const u = x - 2 + i,
-        v = y - 10 + Math.round((Math.sin(t * 4 - i * 0.27) * i) / 14);
-      box(u, v - h - 1, 1, 2 * h + 3, '#70302b');
-      box(u, v - h, 1, 2 * h + 1, i < 4 ? '#ff9c17' : '#ffb527');
-      box(u, v - h, 1, h + 1, '#ffe253');
-    }
-    bevel(x - 7, y - 21, 6, 6, 1, ink);
-    bevel(x - 6, y - 20, 4, 4, 1, '#ffb422');
-    box(x - 6, y - 20, 2, 2, '#ffffc6');
+    ctx.save();
+    ctx.translate(x, Math.max(23, y));
+    ctx.lineJoin = 'round';
+    oval(0, 9, 13, 3.4, '#19265544');
+    oval(0, 7, 11, 4, '#45547a', ink, 1.2);
+    oval(0, 5.6, 11, 3.7, enamel(2, 9, '#f8ffff', '#9aaed2'), ink, 1.1);
+    oval(0, 5, 7.2, 2, '#52638b');
+    oval(0, 4.3, 6.5, 1.6, '#dce9fa');
+    ctx.translate(-4, -17);
+    sprite('M-1.5 0 H1.5 V21 Q0 22.4 -1.5 21Z', '#8095bd', ink, 1.2);
+    sprite('M-.7 0 V20', null, '#fff');
+    const tip = 4 + 1.7 * Math.sin(t * 4);
+    const fold = 2 * Math.cos(t * 4);
+    const wave = new Path2D(`M1 1 C8 -2 11 ${5 + fold} 19 ${tip} Q16 ${tip + 5} 10 10 Q6 11 1 14Z`);
+    sprite(wave, enamel(0, 13, '#ffed68', '#ffb318', '#ff6815'), '#77321d', 1.2);
+    ctx.save();
+    ctx.clip(wave);
+    sprite('M10 -1 Q8 6 10 11 L22 8 V0 Z', '#e648114d');
+    ctx.restore();
+    sprite('M2 2 Q6 .6 9 2.6 L8.5 4 Q6 2.5 2 3.6Z', '#ffffa1');
+    sprite('M5.6 3.4 Q6 6 8 6.4 Q6 6.8 5.6 9.4 Q5.2 6.8 3.2 6.4 Q5.2 6 5.6 3.4', '#fff');
+    oval(0, -0.6, 2.7, 2.7, enamel(-3, 2, '#ffffbd', '#ffb71e', '#e46809'), ink, 1.1);
+    oval(-0.7, -1.6, 0.9, 0.7, '#fff');
+    ctx.restore();
   }
 
   function robot(x, y, dir, t, jump) {
-    const white = '#f8fdff',
-      shell = '#c4daf0',
-      shadow = '#768bb7',
-      mint = '#4bffcf';
-    // Keep the sprite and arrow on screen at the outermost cells.
-    x = Math.max(dir === 3 ? 28 : 20, Math.min(width - (dir === 1 ? 28 : 20), Math.round(x)));
-    y = Math.max(dir === 0 ? 31 : 28, Math.min(height - (dir === 2 ? 26 : 18), Math.round(y)));
-    bevel(x - 12, y + 6, 25, 6, 3, '#16284566');
-    y -= Math.min(y - 28, Math.round(jump));
-    // Boots and little pressure suit
+    // Leave room for the direction marker at the edges of the board.
+    x = Math.max(dir === 3 ? 28 : 20, Math.min(width - (dir === 1 ? 28 : 20), x));
+    const top = dir === 0 ? 30 : 26;
+    y = Math.max(top, Math.min(height - (dir === 2 ? 21 : 18), y));
+    ctx.save();
+    ctx.lineJoin = ctx.lineCap = 'round';
+    ctx.translate(x, y);
+    oval(0, 9, 12 - jump * 0.65, 3.5, '#11264b52');
+    oval(0, 9, 8 - jump * 0.5, 2, '#11264b44');
+    ctx.translate(0, -Math.min(jump, y - top));
+    ctx.scale(0.94, 0.94);
+
+    const look = [0, 1.65, 0, -1.65][dir];
+    const steel = enamel(-4, 7, '#45628c', '#192849', '#546f92');
+    const pearl = enamel(-2, 7, '#fff', '#cee5ff', '#7a95c5');
     for (const sign of [-1, 1]) {
-      const u = x + sign * 5;
-      bevel(u - 4, y + 3, 8, 7, 1, ink);
-      box(u - 3, y + 5, 5, 3, shadow);
-      box(u - 3, y + 5, 5, 1, shell);
-      bevel(x + sign * 9 - 3, y - 4, 6, 10, 2, ink);
-      bevel(x + sign * 9 - 2, y - 3, 4, 7, 1, shadow);
-      box(x + sign * 9 - 2, y - 3, 3, 5, white);
+      ctx.save();
+      ctx.scale(sign, 1);
+      // Boots, shoulder joints and gauntlets.
+      sprite('M1 4 H7 L8.3 7 Q9 10 6 10 H3 Q1 10 1 8Z', steel, ink, 1.2);
+      sprite('M2 7 Q5 5 7.4 7 L7.8 8 H2Z', '#b9d6f6');
+      ctx.rotate(-jump * 0.05);
+      oval(8, 0, 3.6, 4.2, steel, ink, 1.2);
+      sprite('M7 1 Q10 -2 12 1 L11.5 4 Q10 6 7 4Z', pearl, ink, 1.2);
+      ctx.restore();
     }
-    bevel(x - 8, y - 5, 16, 12, 3, ink);
-    bevel(x - 6, y - 3, 12, 8, 2, shell);
-    box(x - 4, y, 8, 4, shadow);
-    box(x - 2, y + 1, 4, 2, mint);
-    // The offset visor follows the heading. Keep the face visible on northward turns.
-    y += Math.round(0.65 * Math.sin(t * 2));
-    const look = [0, 2, 0, -2][dir];
+    sprite('M-7 -4 H7 L6 4 Q5 8 0 7 Q-5 8 -6 4 Z', pearl, ink, 1.3);
+    oval(look * 0.6, 2.8, 3, 2.2, '#243961');
+    oval(look * 0.6, 2.8, 1.7, 1.2, '#59ffe1');
+
+    // The head and visor follow the heading, keeping the eyes in view.
+    ctx.save();
+    ctx.translate(0, -0.42 * Math.sin(t * 2.5));
     if (dir !== 0) {
-      box(x - 3, y - 23, 2, 7, ink);
-      bevel(x - 5, y - 26, 6, 6, 1, ink);
-      box(x - 4, y - 25, 4, 4, mint);
-      box(x - 4, y - 25, 2, 2, white);
+      ctx.save();
+      ctx.translate(-look, -17);
+      ctx.rotate(-look * 0.15);
+      sprite('M0 0 V-5', null, ink, 2.1);
+      oval(0, -6, 2.6, 2.6, '#25efc7', ink, 1.25);
+      oval(-0.6, -6.8, 1, 0.8, '#fff');
+      ctx.restore();
     }
-    bevel(x - 13, y - 19, 26, 20, 4, ink);
-    bevel(x - 11, y - 18, 22, 17, 3, shadow);
-    bevel(x - 11, y - 18, 21, 15, 3, shell);
-    bevel(x - 10, y - 18, 18, 12, 3, white);
-    bevel(x - 9 + look, y - 15, 18, 13, 3, ink);
-    bevel(x - 8 + look, y - 14, 16, 8, 2, '#212b51');
-    box(x - 6 + look, y - 14, 6, 1, '#465177');
+    const shell = enamel(-18, 1, '#fff', '#effaff', '#bfd8f7', '#7290c1');
+    sprite('M-12 -9 Q-12 -19 0 -19 Q12 -19 12 -9 V-6 Q12 1 0 1 Q-12 1 -12 -6Z', shell, ink, 1.4);
+    sprite('M-8 -15 Q-5 -18 2 -17.6', null, '#fff', 1.2);
+    for (const sign of [-1, 1]) {
+      const u = sign * 12;
+      oval(u, -8, 2.8, 5, shell, ink, 1.2);
+      oval(u + sign * 0.5, -8, 1.35, 3.1, '#28628a');
+      oval(u + sign * 0.5, -8.5, 0.68, 2, '#53ffe3');
+    }
+    ctx.translate(look, dir === 0 ? -1.3 : dir === 2 ? 0.6 : 0);
+    const visor = enamel(-15, -2, '#456590', '#152847', '#081329', '#254166');
+    sprite('M-9.5 -8 Q-9.5 -15 0 -15 Q9.5 -15 9.5 -8 Q9.5 -2 0 -2 Q-9.5 -2 -9.5 -8', visor, ink, 1);
+    sprite('M-8 -9 Q-8 -14 1 -14 L-2 -11 Q-6 -11 -8 -9', '#b2e4ff48');
     const blink = t % 4.8 > 4.65;
     for (const sign of [-1, 1]) {
-      const u = x + sign * 4 + look;
-      glow(u, y - 8, 6, '#25ffe242');
-      bevel(u - 1, y - 10 + (blink ? 2 : 0), 3, blink ? 1 : 5, blink ? 0 : 1, mint);
-      const ear = x + sign * 12;
-      bevel(ear - 3, y - 13, 6, 10, 2, ink);
-      bevel(ear - 2, y - 12, 4, 8, 1, shell);
-      box(ear - 1, y - 10, 2, 4, '#27bcbd');
+      const u = 3.9 * sign + look * 0.4;
+      glow(u, -8, 4.4, '#06fff68a');
+      oval(u, -8, 1.55, blink ? 0.55 : 2.8, '#57ffe0');
+      if (!blink) oval(u - 0.25, -9.1, 0.85, 1.1, '#d7fffe');
     }
-    // A dark-outlined cursor stays legible against both grass and stone.
-    ctx.save();
-    ctx.translate(x, y - 4);
+    ctx.restore();
+
+    // An outlined compass chevron remains readable over any ground colour.
+    ctx.translate(0, -4);
     ctx.rotate((dir * Math.PI) / 2);
-    const offset = dir === 0 ? Math.min(y - 10, 24) : 22;
-    for (let j = -6; j <= 6; j++) {
-      const h = Math.floor(Math.abs(j) * 0.85);
-      box(j, -offset + h - 4, 1, 8, ink);
-      if (Math.abs(j) < 6) box(j, -offset + h - 2, 1, 4, mint);
-    }
+    ctx.translate(0, -(dir === 0 ? 20 : dir === 2 ? 17 : 21) - 0.6 * Math.sin(t * 4));
+    sprite('M-6 4 -7 .5 0 -5.5 7 .5 6 4 0 .2Z', '#1b5470', ink, 2.6);
+    sprite('M-6 2 -6.5 .3 0 -5 6.5 .3 6 2 0 -.8Z', '#54ffda', '#aaffed', 1);
     ctx.restore();
   }
 
   function paint(now) {
     const t = reduced.matches ? 0 : now / 1000;
-    ctx = front;
-    ctx.drawImage(backdrop, 0, 0);
+    const { ripples, sparks, light, crystals, goals } = landscape;
+    ctx.drawImage(backdrop, 0, 0, width, height);
+    ctx.lineCap = 'round';
+    ctx.lineWidth = 0.65;
+    ctx.strokeStyle = '#c8fbff9c';
     for (const [x, y, phase] of ripples) {
-      const a = Math.sin(t * 2 + phase);
-      if (a > 0) box(x + a * 4, y, 1 + Math.floor(a * 6), 1, theme.water[4]);
+      const a = Math.sin(t * 1.6 + phase);
+      if (a <= 0) continue;
+      ctx.globalAlpha = a;
+      ctx.beginPath();
+      ctx.moveTo(x + a, y);
+      ctx.quadraticCurveTo(x + 3 * a, y + 0.6, x + 7 * a, y);
+      ctx.stroke();
     }
+    ctx.globalAlpha = 1;
     for (const [x, y, phase] of sparks) {
       const a = Math.cos(phase + t * 1.3);
       if (a < 0) continue;
-      const u = x + Math.round(Math.sin(t + phase) * 4),
-        v = y + Math.round(a * 4);
-      glow(u, v, 6, theme.light + '36');
-      sparkle(u, v, a > 0.97 ? 1 : 0, theme.light);
+      const u = x + Math.sin(t + phase) * 4,
+        v = y + a * 4;
+      glow(u, v, 5, light + '54');
+      sparkle(u, v, 0.45 + a * a * a * 1.95, light);
     }
     let hero = state;
     let x = hero.x,
@@ -541,24 +282,28 @@ function createQuestBoard(canvas) {
       if (!hero.collected.includes(Math.floor(u / tile) + ',' + Math.floor(v / tile))) jewel(u, v, t);
     }
     for (const [u, v] of goals) flag(u, v, t);
-    robot(x * tile + 20, y * tile + 22, hero.dir, t, jump);
+    robot((x + 0.5) * tile, (y + 0.5) * tile + 2, hero.dir, t, jump);
     if (burst > 0 && burst < 1) {
       for (let i = 0; i < 8; i++) {
         const theta = (i * Math.PI) / 4,
           r = 9 + burst * 19;
         const u = x * tile + 20 + r * Math.cos(theta),
           v = y * tile + 17 + r * Math.sin(theta);
-        sparkle(u, v, Math.round((1 - burst) * 3), i % 2 ? '#fff499' : '#ffd444');
+        sparkle(u, v, (1 - burst) * 4, i % 2 ? '#fff499' : '#ffd444');
       }
     }
     if (bump > 0.2) {
       const u = x * tile + 20 + [0, 27, 0, -27][hero.dir],
         v = y * tile + 15 + [-27, 0, 27, 0][hero.dir];
       glow(u, v, 16, '#ff4938d0');
-      for (let i = -4; i <= 4; i++) {
-        box(u + i, v + i, 2, 2, '#ffebd1');
-        box(u - i, v + i, 2, 2, '#ffebd1');
-      }
+      ctx.strokeStyle = '#ffebd1';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(u - 4, v - 4);
+      ctx.lineTo(u + 4, v + 4);
+      ctx.moveTo(u - 4, v + 4);
+      ctx.lineTo(u + 4, v - 4);
+      ctx.stroke();
     }
   }
 
@@ -567,7 +312,7 @@ function createQuestBoard(canvas) {
     transition = null;
   }
   function render(now) {
-    if (reduced.matches || transition || !lastPaint || now - lastPaint >= 65) {
+    if (reduced.matches || transition || !lastPaint || now - lastPaint >= 40) {
       paint(now);
       lastPaint = now;
     }
@@ -577,11 +322,11 @@ function createQuestBoard(canvas) {
     if (destroyed) return;
     cancelAnimationFrame(request);
     finish();
+    if (!landscape) fit();
     if (level !== map || world !== area) {
       level = map;
       world = area;
-      theme = themes[area];
-      scenery();
+      landscape = drawQuestLandscape(terrain, level, world, tile);
     }
     state = pose;
     lastPaint = 0;
@@ -597,8 +342,17 @@ function createQuestBoard(canvas) {
       transition = { to, resolve, start: performance.now(), duration: durationMs };
     });
   }
+  function motionChanged() {
+    cancelAnimationFrame(request);
+    lastPaint = 0;
+    if (state) render(performance.now());
+  }
+  reduced.addEventListener('change', motionChanged);
   function destroy() {
     destroyed = true;
+    observer.disconnect();
+    resolution.removeEventListener('change', watchResolution);
+    reduced.removeEventListener('change', motionChanged);
     cancelAnimationFrame(request);
     finish();
   }

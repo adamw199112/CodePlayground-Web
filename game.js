@@ -19,8 +19,8 @@
     map: 'm3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15',
     mute: 'M3 9h4l5-4v14l-5-4H3zM16 9l6 6m0-6-6 6',
     sound: 'M3 9h4l5-4v14l-5-4H3zM16 8q4 4 0 8m3-11q7 7 0 14',
-    star: 'M11 0h2v3h2v4h3v1h6v3h-2v2h-2v2h-2v4h1v4h-3v-2h-3v-1h-2v1H8v2H5v-4h1v-4H4v-2H2v-2H0V8h6V7h3V3h2z',
-    flag: 'M4 22V3h9v2h8v11h-9v-2H6v8z',
+    star: 'M10.7 2.4Q12 -.2 13.3 2.4L16 7.7 22 8.6Q24.2 9 22.5 10.8L18.2 15 19.2 21Q19.6 23.3 17.4 22.2L12 19.4 6.6 22.2Q4.4 23.3 4.8 21L5.8 15 1.5 10.8Q-.2 9 2 8.6L8 7.7Z',
+    flag: 'M4 1Q5 1 5 2V3C11 -1 15 9 23 5Q21 12 16 13C11 14 10 11 5 15V22Q4 24 3 22V2Q3 1 4 1Z',
     forward: 'M12 21V3M4 11l8-8 8 8',
     left: 'M20 21v-7a6 6 0 0 0-6-6H4m6-6L4 8l6 6',
     right: 'M4 21v-7a6 6 0 0 1 6-6h10m-6-6 6 6-6 6',
@@ -724,9 +724,9 @@
       if (!event.repeat) add(op);
     }
   });
-  enter(record.index, true);
-  // Keep controls unavailable until handlers, saved progress and the board are ready.
+  // Expose the layout before the first synchronous draw so the canvas can measure it.
   document.querySelector('.playfield').hidden = false;
+  enter(record.index, true);
   $('audio').disabled = false;
   $('map').disabled = false;
 })();
