@@ -725,4 +725,8 @@
     }
   });
   enter(record.index, true);
+  // Keep controls unavailable until handlers, saved progress and the board are ready.
+  document.querySelector('.playfield').hidden = false;
+  $('audio').disabled = false;
+  $('map').disabled = false;
 })();

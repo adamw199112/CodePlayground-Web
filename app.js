@@ -508,5 +508,6 @@
   window.addEventListener('hashchange', markSection);
   editor.chooseStage(current.track, current.stage);
   render();
+  $('start').disabled = false;
   markSection();
 })();
