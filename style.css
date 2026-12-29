@@ -81,7 +81,14 @@ nav a[aria-current]::after {
   background: #0a102e; border-radius: 20px; border: 1px solid #2e3962;
   min-height: clamp(300px, 26vw, 340px); display: flex; align-items: center;
 }
-.landscape { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; object-position: 50% 54%; z-index: -2; }
+/* Reserve the left side for live text so the illustration stays sharp at 2×. */
+.landscape {
+  position: absolute; top: 0; right: 0; z-index: -1;
+  width: 74%; height: 100%; object-fit: cover; object-position: 60% 50%;
+  --art-mask: linear-gradient(90deg, transparent, #0002 7%, #000 29%);
+  -webkit-mask-image: var(--art-mask);
+  mask-image: var(--art-mask);
+}
 .hero-copy { padding: 32px 4.4%; }
 .hero .eyebrow { gap: 9px; font-size: 14px; }
 .hero h1 { font-size: clamp(46px, 4.8vw, 64px); line-height: 1.26; margin: 12px 0; letter-spacing: .02em; }
@@ -188,8 +195,11 @@ summary { color: var(--purple); font-weight: 650; }
 .engineering-grid h3 { color: var(--text); }
 @media(max-width: 990px) {
   #medal { display: none; }
-  .hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg,#0a102e 0%, #0a102ed0 33%, transparent 64%); }
-  .hero p { max-width: 330px; }
+  .landscape {
+    object-position: 25% 50%;
+    --art-mask: linear-gradient(90deg, transparent, #0001 15%, #000 40%);
+  }
+  .hero p { max-width: 330px; text-shadow: 0 1px 4px #0a102e; }
   .track { padding: 16px; gap: 14px; }
   .track strong { font-size: 17px; }
   .badge { width: 42px; }
@@ -226,11 +236,14 @@ summary { color: var(--purple); font-weight: 650; }
 @media(max-width: 680px) {
   .container { width: calc(100% - 32px); }
   .meter { height: 4px; margin-top: 9px; }
-  .hero { align-items: flex-start; min-height: 330px; }
-  .landscape { height: 82%; inset: auto 0 0; object-position: 80% 50%; }
-  .hero::before { background: linear-gradient(#0a102e 18%, #0a102ea6 39%, transparent 62%),
-    linear-gradient(100deg, #0a102ef7 0%, #0a102eb0 25%, transparent 59%); }
-  .hero-copy { padding: 24px 20px; }
+  .hero { flex-direction: column-reverse; align-items: stretch; min-height: 0; }
+  .landscape {
+    position: relative; width: 100%; height: clamp(162px, 49vw, 252px); margin-top: -18px;
+    object-position: 74% 50%;
+    --art-mask: linear-gradient(transparent, #000 24%);
+  }
+  .hero-copy { padding: 24px 20px 0; text-align: center; }
+  .hero .eyebrow, .start-actions { justify-content: center; }
   .hero .eyebrow { font-size: 12px; }
   .hero h1 { margin: 10px 0; font-size: clamp(35px, 9vw, 44px); }
   .hero p { max-width: none; margin-bottom: 18px; font-size: 14px; }
@@ -252,7 +265,7 @@ summary { color: var(--purple); font-weight: 650; }
 @media(max-width: 390px) {
   .brand { gap: 7px; font-size: 18px; }
   .score { font-size: 14px; }
-  .hero-copy { padding: 22px 14px; }
+  .hero-copy { padding: 22px 14px 0; }
   .actions button { padding-inline: 10px; }
 }
 
@@ -272,8 +285,6 @@ nav .game-link { color: var(--orange); }
 @media(max-width:680px) {
   .start-actions { gap:7px; }
   .play { font-size:14px; padding:0 12px; gap:6px; }
-  .landscape { object-position:75% 50%; height:74%; }
-  .hero { min-height:350px; }
 }
 @media(max-width:390px) {
   nav { font-size:12px; gap:4px; }
