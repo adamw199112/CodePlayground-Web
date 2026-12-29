@@ -7,12 +7,13 @@
   <title>项目挑战 · CodePlayground</title>
   <link rel="icon" href="robot.svg">
   <link rel="stylesheet" href="style.css?v=8fda215fa556">
-  <link rel="stylesheet" href="editor.css?v=4b12ed5bc185">
+  <link rel="stylesheet" href="editor.css?v=d9993cc8d2f3">
   <script defer src="lessons.js?v=7ff4c227945d"></script>
   <script defer src="projects.js?v=a7660dfb766d"></script>
   <script defer src="progress.js?v=579e7d505ad9"></script>
   <script defer src="site.js?v=8bce2e48468d"></script>
-  <script defer src="editor.js?v=a0570e569e8e"></script>
+  <script defer src="simulator.js?v=c1bb76201b0e"></script>
+  <script defer src="editor.js?v=918a44277920"></script>
 </head>
 <body id="home" data-page="projects">
   <a class="skip" href="#main">跳到主要内容</a>
@@ -25,9 +26,9 @@
         <div><span class="eyebrow">PROJECTS</span><h1>项目挑战</h1></div>
         <span id="projectProgress">0 / 12 项目</span>
       </div>
-      <p class="muted">网页版支持编写代码，草稿保存在当前浏览器。运行测试请使用本地版。</p>
+      <p class="muted">在浏览器中模拟运行代码，试试示例或自定义输入。草稿自动保存在当前浏览器。</p>
       <div class="project-select"><label for="projectSelect">选择项目</label><select id="projectSelect"></select></div>
-      <div id="projectContent"></div>
+      <div id="projectContent" data-worker="simulator-worker.js?v=e4629742c0f7"></div>
     </section>
   </main>
 </body>

@@ -56,13 +56,57 @@
   color: var(--mint);
 }
 
-.project-description .examples {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 12px;
+.input-heading,
+.simulation-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 10px;
 }
+.input-heading label {
+  font: inherit;
+  font-weight: 700;
+  margin: 0;
+  color: var(--text);
+}
+#useExample {
+  font-size: 13px;
+  color: var(--mint);
+  padding: 4px 0;
+}
+.input-tip { color: var(--muted); font-size: 13px; }
+#useExample:enabled:hover { text-decoration: underline; }
+#simInput {
+  display: block;
+  width: 100%;
+  resize: vertical;
+  font: 14px/1.6 var(--mono);
+}
+.expected { margin-top: 12px; }
+.project-description .runtime-hint { margin: 12px 0 0; font-size: 13px; }
+#simulate span, #stopSimulation span { margin-right: 4px; font-size: 12px; }
+#stopSimulation { color: var(--red); border-color: var(--red); }
+.simulation {
+  font-size: 14px;
+  margin: 14px 0;
+  border-top: 1px solid var(--line);
+  padding-top: 12px;
+}
+.simulation-head strong { flex-shrink: 0; }
+#simStatus { font-size: 13px; color: var(--muted); text-align: right; overflow-wrap: anywhere; }
+#simStatus[data-state="match"], #simStatus[data-state="done"] { color: var(--mint); }
+#simStatus[data-state="running"] { color: var(--purple); }
+#simStatus[data-state="mismatch"] { color: var(--orange); }
+#simStatus[data-state="error"], #simDiagnostics { color: var(--red); }
+.simulation pre { max-height: 190px; white-space: pre-wrap; overflow-wrap: anywhere; }
+#simOutput:empty { display: none; }
+#simDiagnostics { font-size: 13px; }
+#simOutput { color: var(--text); }
+.simulation:has([data-state="match"]) #simOutput { color: var(--mint); }
 
 .project-description pre,
+#simInput,
+.simulation pre,
 .project-editor .editor,
 .judge-results li {
   margin: 6px 0 0;
@@ -108,7 +152,7 @@
 .project-editor .editor {
   display: block;
   width: 100%;
-  min-height: 280px;
+  min-height: clamp(230px, 32vh, 320px);
   resize: vertical;
   color: var(--mint);
   font: 14px/1.65 var(--mono);

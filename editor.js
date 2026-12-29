@@ -16,10 +16,10 @@
     token,
     checking = false;
   let connection = staticSite
-    ? '项目测试仅在本地版提供。想要即时反馈，可以试试闯关课堂、游戏闯关或交互实验。'
+    ? '完整判题仅在本地版提供，模拟运行不计入项目进度。'
     : canConnect
       ? '本机判题服务未连接。'
-      : '当前为离线模式。';
+      : '当前为离线模式，可编辑和保存草稿。';
 
   // Only fixed markup is injected. Drafts, diagnostics and output are always text.
   panel.innerHTML = `
@@ -30,10 +30,15 @@
         <p class="story"></p>
         <strong>任务目标</strong>
         <p class="requirements"></p>
-        <div class="examples">
-          <div><strong>示例输入</strong><pre></pre></div>
-          <div><strong>预期输出</strong><pre></pre></div>
+        <div class="input-heading">
+          <label for="simInput">示例输入</label>
+          <span class="input-tip">可直接修改</span>
+          <button id="useExample">恢复示例</button>
         </div>
+        <textarea id="simInput" rows="2" maxlength="16000" placeholder="留空表示没有输入"
+          spellcheck="false" autocapitalize="off" autocomplete="off"></textarea>
+        <div class="expected"><strong>预期输出</strong><pre id="simExpected"></pre></div>
+        <p class="runtime-hint"></p>
       </div>
       <div class="project-editor">
         <div class="editor-head">
@@ -47,16 +52,23 @@
           <span class="code-size"></span>
         </div>
         <div class="editor-controls">
-          <button class="primary" id="runTests">运行测试</button>
+          <button class="primary" id="simulate" aria-keyshortcuts="Control+Enter Meta+Enter"><span aria-hidden="true">▶</span> 模拟运行</button>
+          <button class="secondary" id="stopSimulation" hidden><span aria-hidden="true">■</span> 停止运行</button>
+          <button class="secondary" id="runTests">完整判题</button>
           <button class="secondary" id="resetCode">恢复初始模板</button>
           <button class="secondary" id="undoReset" hidden>撤销恢复</button>
+        </div>
+        <div class="simulation">
+          <div class="simulation-head"><strong>实际输出</strong><span id="simStatus" role="status"></span></div>
+          <pre id="simOutput" aria-label="实际输出"></pre>
+          <pre id="simDiagnostics" aria-label="运行提示" hidden></pre>
         </div>
         <div class="judge-connection">
           <span role="status"></span>
           <button id="retryJudge" hidden>重新连接</button>
         </div>
         <details class="judge-help">
-          <summary>如何启用运行测试？</summary>
+          <summary>如何启用完整判题？</summary>
           <p>安装 Python 3.10+，启动支持 Linux 容器的 Docker，在项目根目录依次执行以下命令。</p>
           <pre>docker build -t codeplayground-judge:1 .
 python3 server.py</pre>
@@ -69,6 +81,7 @@ python3 server.py</pre>
     </div>`;
   const find = (selector) => panel.querySelector(selector);
   const code = find('.editor');
+  const simulator = createSimulator(panel, code);
   const run = find('#runTests');
   const reset = find('#resetCode');
   const undo = find('#undoReset');
@@ -78,9 +91,9 @@ python3 server.py</pre>
   if (staticSite) {
     run.hidden = true;
     find('.judge-help').innerHTML = `
-      <summary>如何在本机验证代码？</summary>
-      <p>把代码复制到电脑上的 Python 或 C++ 编辑器，用示例输入运行，和预期输出对照。</p>
-      <p>如果有本地版，可在<a href="progress.html">进度管理</a>中导出进度，再到本地版导入草稿并运行测试。</p>`;
+      <summary>模拟运行和完整判题有什么区别？</summary>
+      <p>模拟运行只检查当前输入。使用示例时会自动对比输出，修改输入后可以自行验证其他情况。</p>
+      <p>要验证更多用例，可在<a href="progress.html">进度管理</a>中导出进度，到本地版导入草稿，点击“完整判题”。首次通过可获得 50 XP。</p>`;
   }
   code.maxLength = ProgressStore.MAX_DRAFT_UNITS;
   const language = (p) => (p.language === 'python' ? 'Python' : 'C++');
@@ -135,7 +148,7 @@ python3 server.py</pre>
           : language(pending) + '「' + pending.title + '」正在运行，请稍候。'
       );
     } else if (result) {
-      messages.push(current ? result.message : '代码已更改，请重新运行测试。');
+      messages.push(current ? result.message : '代码已更改，请重新提交完整判题。');
     }
     announce(status, messages.join('\n'));
     status.classList.toggle('success', current && result.status === 'pass');
@@ -157,11 +170,10 @@ python3 server.py</pre>
     find('h2').textContent = p.title;
     find('.story').textContent = p.story;
     find('.requirements').textContent = p.requirements;
-    find('.examples div:first-child pre').textContent = p.example.input.trimEnd() || '（空）';
-    find('.examples div:last-child pre').textContent = p.example.output;
-    find('label').textContent = p.language === 'python' ? 'main.py' : 'main.cpp';
+    find('label[for="projectCode"]').textContent = p.language === 'python' ? 'main.py' : 'main.cpp';
     const draft = getData().drafts[p.id];
     code.value = draft ?? p.starter;
+    simulator.selectProject(p);
     find('#draftStatus').textContent = draft === undefined ? '初始模板' : '本地草稿';
     showCompletion();
     showState();
@@ -173,6 +185,7 @@ python3 server.py</pre>
   }
 
   function saveDraft() {
+    simulator.edited();
     Playground.syncProgress();
     if (code.value === project.starter) delete getData().drafts[project.id];
     else getData().drafts[project.id] = code.value;
