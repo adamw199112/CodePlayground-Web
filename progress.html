@@ -1,0 +1,60 @@
+<!doctype html>
+<html lang="zh-CN" data-hosting="static">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>进度管理 · CodePlayground</title>
+  <link rel="icon" href="robot.svg">
+  <link rel="stylesheet" href="style.css?v=8fda215fa556">
+  <script defer src="lessons.js?v=7ff4c227945d"></script>
+  <script defer src="projects.js?v=a7660dfb766d"></script>
+  <script defer src="progress.js?v=579e7d505ad9"></script>
+  <script defer src="site.js?v=8bce2e48468d"></script>
+  <script defer src="backup.js?v=df4db322b2b2"></script>
+</head>
+<body id="home" data-page="progress">
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="topbar"></header>
+  <main class="container" id="main" tabindex="-1">
+    <p id="storageNotice" class="storage-notice" role="alert" hidden></p>
+    <noscript>请启用 JavaScript 以使用编程游乐场。</noscript>
+    <section class="workspace-panel" id="engineering">
+      <div class="section-title">
+        <div><span class="eyebrow">PROGRESS</span><h1>进度管理</h1></div>
+        <a href="learn.html" class="secondary">继续学习 →</a>
+      </div>
+      <div class="overview">
+        <div><span>已完成课程</span><strong id="lessonCount"></strong></div>
+        <div><span>已通过项目</span><strong id="projectCount"></strong></div>
+        <a id="reviewLink"><span>待复习错题</span><strong id="reviewCount"></strong></a>
+        <a id="draftLink"><span>已保存草稿</span><strong id="draftCount"></strong></a>
+      </div>
+      <h2>进度备份</h2>
+      <p class="muted">关卡、错题、项目成绩和草稿保存在当前浏览器。更换设备、浏览器或在网页版和本地版之间切换前，请先导出备份。导入时会合并成绩、保留本机同名草稿。</p>
+      <div class="actions">
+        <button id="exportProgress" class="primary">导出学习进度</button>
+        <button id="chooseBackup" class="secondary">导入进度</button>
+        <input id="importProgress" type="file" accept="application/json,.json" hidden>
+      </div>
+      <p id="progressMessage" role="status" class="muted"></p>
+      <details>
+        <summary>从代码片段到工程</summary>
+        <div class="engineering-grid">
+          <div><h3>Python 工程</h3><p>把任务拆成模块，创建隔离环境并运行测试。读取文件时使用 with。</p><pre>python -m venv .venv
+# Windows: .venv\Scripts\activate
+# Linux/macOS: source .venv/bin/activate
+python -m unittest discover</pre></div>
+          <div><h3>C++ 工程</h3><p>用头文件声明接口，用源文件实现功能。用 CMake 统一构建，调试时先检查小用例和边界输入。</p><pre>cmake_minimum_required(VERSION 3.16)
+project(playground LANGUAGES CXX)
+add_executable(game main.cpp)
+target_compile_features(game PRIVATE cxx_std_17)
+
+# cmake -S . -B build
+# cmake --build build</pre></div>
+        </div>
+      </details>
+    </section>
+  </main>
+</body>
+</html>

@@ -1,0 +1,78 @@
+<!doctype html>
+<html lang="zh-CN" data-hosting="static">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b1020">
+  <title>学习路线 · CodePlayground</title>
+  <link rel="icon" href="robot.svg">
+  <link rel="stylesheet" href="style.css?v=8fda215fa556">
+  <script defer src="lessons.js?v=7ff4c227945d"></script>
+  <script defer src="projects.js?v=a7660dfb766d"></script>
+  <script defer src="progress.js?v=579e7d505ad9"></script>
+  <script defer src="site.js?v=8bce2e48468d"></script>
+  <script defer src="app.js?v=87bd35c8c0ac"></script>
+</head>
+<body id="home" data-page="learn">
+  <a class="skip" href="#lesson">跳到当前课程</a>
+  <header class="topbar"></header>
+  <main class="container" id="main" tabindex="-1">
+    <p id="storageNotice" class="storage-notice" role="alert" hidden></p>
+    <noscript>请启用 JavaScript 以使用编程游乐场。</noscript>
+    <section id="tracks" aria-labelledby="pathTitle">
+      <div class="section-title">
+        <h1 id="pathTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg>学习路线</h1>
+        <span id="progressText">已完成 0 / 60 关</span>
+      </div>
+      <div class="track-grid">
+        <button class="track" data-track="python" aria-pressed="true">
+          <svg class="badge" viewBox="0 0 52 52" aria-hidden="true">
+            <path fill="#60b7ff" d="M12 15V9q0-6 6-6h15q6 0 6 6v10q0 6-6 6H18q-8 0-8 8v4H8q-6 0-6-6v-8q0-6 6-6h17v-2z"/>
+            <path fill="#ffcf59" d="M40 37v6q0 6-6 6H19q-6 0-6-6V33q0-6 6-6h15q8 0 8-8v-4h2q6 0 6 6v8q0 6-6 6H27v2z"/>
+            <circle cx="19" cy="9" r="2.2" fill="#0c1a36"/><circle cx="33" cy="43" r="2.2" fill="#0c1a36"/>
+          </svg>
+          <span class="track-main">
+            <span class="track-name"><strong>Python 奇妙世界</strong><span class="track-end"></span></span>
+            <span class="track-info">变量、条件、循环、列表与函数</span>
+            <span class="meter"><span></span></span>
+          </span>
+        </button>
+        <button class="track" data-track="cpp" aria-pressed="false">
+          <svg class="badge" viewBox="0 0 52 52" aria-hidden="true">
+            <path fill="#80baff" d="M26 1 48 14v24L26 51 4 38V14z"/>
+            <path fill="#3873cc" d="M4 38 48 14v24L26 51z"/>
+            <path fill="#2158ab" d="M48 14v24L26 26z"/>
+            <path fill="none" stroke="white" stroke-width="6" d="M31 19a10.5 10.5 0 1 0 0 14"/>
+            <path stroke="white" stroke-width="2" d="M30 26h7m-3.5-3.5v7M39 26h7m-3.5-3.5v7"/>
+          </svg>
+          <span class="track-main">
+            <span class="track-name"><strong>C++ 工程实验室</strong><span class="track-end"></span></span>
+            <span class="track-info">类型、分支、循环、容器与引用</span>
+            <span class="meter"><span></span></span>
+          </span>
+        </button>
+      </div>
+    </section>
+    <section class="classroom" id="classroom" aria-label="闯关课堂">
+      <aside>
+        <div class="map-heading">
+          <h2>闯关地图</h2>
+          <button id="wrongBook" aria-pressed="false">错题本 <span id="wrongCount">0</span></button>
+        </div>
+        <div class="filters">
+          <label class="sr-only" for="stageSelect">章节</label>
+          <select id="stageSelect"></select>
+          <label class="search" for="searchLessons">
+            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
+            <span class="sr-only">搜索关卡</span>
+            <input type="search" id="searchLessons" placeholder="搜索关卡或代码">
+          </label>
+        </div>
+        <div id="lessonList"></div>
+        <a id="stageProject" class="secondary">挑战本章项目 →</a>
+      </aside>
+      <article id="lesson" class="lesson" aria-label="当前课程" tabindex="-1"></article>
+    </section>
+  </main>
+</body>
+</html>

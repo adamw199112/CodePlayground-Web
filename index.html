@@ -6,141 +6,62 @@
   <meta name="theme-color" content="#0b1020">
   <title>编程游乐场 · CodePlayground</title>
   <link rel="icon" href="robot.svg">
-  <link rel="stylesheet" href="style.css?v=1becea0badba">
-  <link rel="stylesheet" href="editor.css?v=a9a24d17940a">
-  <link rel="stylesheet" href="labs.css?v=8953f5468cdd">
+  <link rel="stylesheet" href="style.css?v=8fda215fa556">
   <script defer src="lessons.js?v=7ff4c227945d"></script>
   <script defer src="projects.js?v=a7660dfb766d"></script>
   <script defer src="progress.js?v=579e7d505ad9"></script>
-  <script defer src="editor.js?v=a780fa4c207e"></script>
-  <script defer src="labs.js?v=bf68b03d5cab"></script>
-  <script defer src="app.js?v=33f1cfc95138"></script>
+  <script defer src="site.js?v=8bce2e48468d"></script>
+  <script defer src="home.js?v=845df76faf0c"></script>
 </head>
-<body id="home">
-  <a class="skip" href="#lesson">跳到当前课程</a>
-  <header class="topbar">
-    <div class="container bar-content">
-      <a class="brand" href="#home"><img src="robot.svg" width="40" height="40" alt=""><span>Code<span>Playground</span></span></a>
-      <nav aria-label="主导航">
-        <a href="#tracks">学习路线</a>
-        <a class="game-link" href="game.html">游戏闯关</a>
-        <a href="#projects">项目挑战</a>
-        <a href="#lab">交互实验</a>
-        <a href="#engineering">进度管理</a>
-      </nav>
-      <div class="score" aria-label="学习经验">
-        <svg viewBox="0 0 16 18" width="17" height="19" aria-hidden="true"><path fill="currentColor" d="M7 0h7L9 7h6L4 18l2-8H1Z"/></svg>
-        <strong id="xp">0 XP</strong><span id="medal">新手探险家</span>
-      </div>
-    </div>
-  </header>
-  <main class="container">
+<body id="home" data-page="index">
+  <a class="skip" href="#main">跳到主要内容</a>
+  <header class="topbar"></header>
+  <main class="container" id="main" tabindex="-1">
     <p id="storageNotice" class="storage-notice" role="alert" hidden></p>
+    <noscript>请启用 JavaScript 以使用编程游乐场。</noscript>
     <section class="hero" aria-labelledby="heroTitle">
       <img class="landscape" src="quest.webp" alt="" fetchpriority="high" width="1983" height="793">
       <div class="hero-copy">
         <span class="eyebrow"><svg width="17" height="17" viewBox="0 0 16 16" aria-hidden="true"><path fill="currentColor" d="M1 1h2v1h6v1h5v7H9V9H3v6H1z"/></svg> CODE QUEST</span>
         <h1 id="heroTitle">编程游乐场<span aria-hidden="true">_</span></h1>
         <p id="welcome">从第一行代码开始，探索 Python 和 C++。</p>
-        <div class="start-actions"><button class="primary" id="start" disabled><span id="startLabel">正在加载课程…</span><span aria-hidden="true">→</span></button>
+        <div class="start-actions"><a class="primary" id="start" href="learn.html"><span id="startLabel">开始第一关</span><span aria-hidden="true">→</span></a>
           <a class="game-link play" href="game.html"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="2" aria-hidden="true"><path d="M8 5h8q4 0 5 5l1 6c0 4-3 4-5 2l-2-2H9l-2 2c-2 2-5 2-5-2l1-6q1-5 5-5Z"/><path d="M6 11h4m-2-2v4m7-1h.1m2.5-2.5h.1"/></svg>星芯远征</a>
         </div>
       </div>
     </section>
-
-    <section id="tracks" aria-labelledby="pathTitle">
+    <section id="spaces" aria-labelledby="spacesTitle">
       <div class="section-title">
-        <h2 id="pathTitle"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg>学习路线</h2>
-        <span id="progressText">已完成 0 / 60 关</span>
+        <h2 id="spacesTitle">学习空间</h2>
+        <span id="overall"></span>
       </div>
-      <div class="track-grid">
-        <button class="track" data-track="python" aria-pressed="true">
-          <svg class="badge" viewBox="0 0 52 52" aria-hidden="true">
-            <path fill="#60b7ff" d="M12 15V9q0-6 6-6h15q6 0 6 6v10q0 6-6 6H18q-8 0-8 8v4H8q-6 0-6-6v-8q0-6 6-6h17v-2z"/>
-            <path fill="#ffcf59" d="M40 37v6q0 6-6 6H19q-6 0-6-6V33q0-6 6-6h15q8 0 8-8v-4h2q6 0 6 6v8q0 6-6 6H27v2z"/>
-            <circle cx="19" cy="9" r="2.2" fill="#0c1a36"/><circle cx="33" cy="43" r="2.2" fill="#0c1a36"/>
-          </svg>
-          <span class="track-main">
-            <span class="track-name"><strong>Python 奇妙世界</strong><span class="track-end"></span></span>
-            <span class="track-info">变量、条件、循环、列表与函数</span>
-            <span class="meter"><span></span></span>
-          </span>
-        </button>
-        <button class="track" data-track="cpp" aria-pressed="false">
-          <svg class="badge" viewBox="0 0 52 52" aria-hidden="true">
-            <path fill="#80baff" d="M26 1 48 14v24L26 51 4 38V14z"/>
-            <path fill="#3873cc" d="M4 38 48 14v24L26 51z"/>
-            <path fill="#2158ab" d="M48 14v24L26 26z"/>
-            <path fill="none" stroke="white" stroke-width="6" d="M31 19a10.5 10.5 0 1 0 0 14"/>
-            <path stroke="white" stroke-width="2" d="M30 26h7m-3.5-3.5v7M39 26h7m-3.5-3.5v7"/>
-          </svg>
-          <span class="track-main">
-            <span class="track-name"><strong>C++ 工程实验室</strong><span class="track-end"></span></span>
-            <span class="track-info">类型、分支、循环、容器与引用</span>
-            <span class="meter"><span></span></span>
-          </span>
-        </button>
+      <div class="spaces">
+        <a href="learn.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="m3 5 6-2 6 3 6-2v15l-6 2-6-3-6 2zM9 3v15m6-12v15"/></svg>
+          <h3>学习路线</h3>
+          <p>Python 与 C++ 双语课程</p>
+          <small id="learnInfo">共 60 关</small>
+        </a>
+        <a href="projects.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="4" width="20" height="16" rx="3"/><path d="m6 9 3 3-3 3m6 0h5"/></svg>
+          <h3>项目挑战</h3>
+          <p>编写代码，解决实际问题</p>
+          <small id="projectInfo">共 12 个项目</small>
+        </a>
+        <a href="labs.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 3h8m-6 0v6l-7 10q-1 2 2 2h14q3 0 2-2L14 9V3M7 14h10M10 17h.1m3 1h.1"/></svg>
+          <h3>交互实验</h3>
+          <p>单步观察程序如何运行</p>
+          <small>4 个可视化实验</small>
+        </a>
+        <a href="progress.html">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20V10m6 10V4m6 16v-7m5 7H2m13-14 2 2 4-5"/></svg>
+          <h3>进度管理</h3>
+          <p>查看成绩，备份学习记录</p>
+          <small id="backupInfo">进度保存在当前浏览器</small>
+        </a>
       </div>
     </section>
-    <section class="classroom" id="classroom" aria-label="闯关课堂">
-      <aside>
-        <div class="map-heading">
-          <h2>闯关地图</h2>
-          <button id="wrongBook" aria-pressed="false">错题本 <span id="wrongCount">0</span></button>
-        </div>
-        <div class="filters">
-          <label class="sr-only" for="stageSelect">章节</label>
-          <select id="stageSelect"></select>
-          <label class="search" for="searchLessons">
-            <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="7"/><path d="m16 16 5 5"/></svg>
-            <span class="sr-only">搜索关卡</span>
-            <input type="search" id="searchLessons" placeholder="搜索关卡或代码">
-          </label>
-        </div>
-        <div id="lessonList"></div>
-        <button id="stageProject" class="secondary">挑战本章项目 →</button>
-      </aside>
-      <article id="lesson" class="lesson" aria-label="当前课程" tabindex="-1"></article>
-    </section>
-
-    <section class="workspace-panel" id="projects" tabindex="-1">
-      <div class="section-title">
-        <div><span class="eyebrow">PROJECTS</span><h2>编程挑战中心</h2></div>
-        <span id="projectProgress">0 / 12 项目</span>
-      </div>
-      <p class="muted">网页版支持编写代码，草稿保存在当前浏览器。运行测试请使用本地版。</p>
-      <div class="project-select"><label for="projectSelect">选择项目</label><select id="projectSelect"></select></div>
-      <div id="projectContent"></div>
-    </section>
-    <section class="lab workspace-panel" id="lab" tabindex="-1"></section>
-    <section class="workspace-panel" id="engineering">
-      <span class="eyebrow">PROGRESS</span>
-      <h2>学习进度</h2>
-      <p class="muted">关卡、错题、项目成绩和草稿保存在当前浏览器。更换设备、浏览器或在网页版和本地版之间切换前，请先导出备份。导入时会合并成绩、保留本机同名草稿。</p>
-      <div class="actions">
-        <button id="exportProgress" class="primary">导出学习进度</button>
-        <button id="chooseBackup" class="secondary">导入进度</button>
-        <input id="importProgress" type="file" accept="application/json,.json" hidden>
-      </div>
-      <p id="progressMessage" role="status" class="muted"></p>
-      <details>
-        <summary>从代码片段到工程</summary>
-        <div class="engineering-grid">
-          <div><h3>Python 工程</h3><p>把任务拆成模块，创建隔离环境并运行测试。读取文件时使用 with。</p><pre>python -m venv .venv
-# Windows: .venv\Scripts\activate
-# Linux/macOS: source .venv/bin/activate
-python -m unittest discover</pre></div>
-          <div><h3>C++ 工程</h3><p>用头文件声明接口，用源文件实现功能。用 CMake 统一构建，调试时先检查小用例和边界输入。</p><pre>cmake_minimum_required(VERSION 3.16)
-project(playground LANGUAGES CXX)
-add_executable(game main.cpp)
-target_compile_features(game PRIVATE cxx_std_17)
-
-# cmake -S . -B build
-# cmake --build build</pre></div>
-        </div>
-      </details>
-    </section>
-    <footer><span>CodePlayground · 学习没有标准速度，只有自己的节奏。</span><a href="#home">返回顶部 ↑</a></footer>
   </main>
 </body>
 </html>

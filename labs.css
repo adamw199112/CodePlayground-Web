@@ -9,7 +9,25 @@
   gap: 14px;
 }
 
-.lab .lab-heading { flex-wrap: wrap; align-items: end; }
+.lab .lab-heading { flex-wrap: wrap; }
+.lab .lab-title { margin-right: auto; }
+.lab .lab-languages {
+  display: flex;
+  padding: 3px;
+  border: 1px solid var(--line);
+  border-radius: 10px;
+  background: var(--dark);
+}
+.lab .lab-languages button {
+  min-height: 36px;
+  padding: 0 16px;
+  color: var(--muted);
+  font: 700 14px var(--mono);
+  border-radius: 7px;
+}
+.lab .lab-languages button:hover { color: var(--text); }
+.lab .lab-languages [aria-pressed=true] { color: var(--mint); background: #153e40; }
+.lab .lab-languages [data-track=cpp][aria-pressed=true] { color: #9dceff; background: #183661; }
 .lab .lab-heading label {
   display: flex;
   align-items: center;
@@ -153,7 +171,9 @@
 
 @media (max-width: 820px) {
   .lab .lab-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
-  .lab .lab-heading label { width: 100%; }
+  .lab .lab-heading { gap: 10px; }
+  .lab .lab-languages button { padding: 0 12px; }
+  .lab #labDesc { font-size: 14px; margin: 10px 0 12px; }
   .lab .lab-controls { flex-wrap: wrap; gap: 8px; margin-top: 10px; }
   .lab .lab-timeline { flex-basis: 100%; margin: 0; }
   .lab .lab-controls button { padding: 10px 4px; flex: 1 0 auto; font-size: 14px; }
@@ -161,4 +181,14 @@
   .lab #labCode span::before { width: 28px; }
   .lab .cells[data-mode=loop] { min-height: 94px; gap: 4px; padding: 12px; }
   .lab [data-mode=loop] .cell { font-size: 15px; height: 38px; }
+}
+@media (max-width: 680px) {
+  .lab .lab-heading label { width: 100%; }
+  .lab .lab-title .eyebrow { display: none; }
+  .lab .lab-languages button { padding: 0 9px; font-size: 13px; }
+  .lab .lab-caption, .lab #labRangeWrap { gap: 8px; padding: 6px 10px; }
+  .lab #simLog { padding: 8px 10px; min-height: 4.25em; line-height: 1.5; }
+  .lab .cells[data-mode=stack] { min-height: 136px; padding: 10px; gap: 4px; }
+  .lab [data-mode=stack] .cell { height: 26px; }
+  .lab .cells[data-mode=sort] { min-height: 124px; padding: 10px; }
 }

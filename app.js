@@ -1,91 +1,28 @@
 (() => {
   'use strict';
   const $ = (id) => document.getElementById(id);
-  const label = { python: 'Python', cpp: 'C++' };
-  const routes = Object.fromEntries(
-    Object.entries(LESSONS).map(([track, list]) => [
-      track,
-      list.map((lesson, index) => ({ ...lesson, track, index })),
-    ])
-  );
-  const lessons = Object.values(routes).flat();
-  const byId = new Map(lessons.map((l) => [l.id, l]));
-  const codec = ProgressStore.codec(byId, new Set(PROJECTS.map((p) => p.id)));
-  const key = 'codeplayground:v2';
-  const locationKey = 'codeplayground:position';
-  let data = ProgressStore.fresh();
-  let blocked = false;
+  const {
+    getData,
+    routes,
+    lessons,
+    label,
+    bookmarks,
+    remember,
+    done,
+    wrong,
+    firstOpen,
+    resume,
+    other,
+    startingLesson,
+    save,
+  } = Playground;
+  const data = getData();
 
   function element(tag, text, cls) {
     const node = document.createElement(tag);
     if (text !== undefined) node.textContent = text;
     if (cls) node.className = cls;
     return node;
-  }
-
-  function storageNotice(message) {
-    $('storageNotice').textContent = message;
-    $('storageNotice').hidden = !message;
-  }
-
-  try {
-    const saved = localStorage.getItem(key);
-    if (saved !== null) data = codec.decode(saved);
-    else {
-      const old = JSON.parse(localStorage.getItem('codeplayground:v1') || '[]');
-      data = codec.normalize({ done: old });
-    }
-  } catch {
-    blocked = true;
-    storageNotice('未能读取本机进度。为保护原记录，已暂停写入。请先导出本页进度，或导入有效备份恢复保存。');
-  }
-
-  function save() {
-    if (blocked) return false;
-    try {
-      localStorage.setItem(key, codec.encode(data));
-      storageNotice('');
-      return true;
-    } catch {
-      storageNotice('无法写入浏览器存储，本次进度仅保留在当前页面。请在刷新前导出备份。');
-      return false;
-    }
-  }
-
-  // A small, local bookmark per route. Review and search never move it on their own.
-  const bookmarks = {};
-  try {
-    const saved = JSON.parse(localStorage.getItem(locationKey));
-    for (const track of Object.keys(routes)) {
-      if (byId.get(saved?.[track])?.track === track) bookmarks[track] = saved[track];
-    }
-    if (typeof saved?.active === 'string' && Object.hasOwn(bookmarks, saved.active))
-      bookmarks.active = saved.active;
-  } catch {
-    /* Missing or stale navigation state does not invalidate learner data. */
-  }
-
-  function remember(lesson, activate = true) {
-    bookmarks[lesson.track] = lesson.id;
-    if (activate) bookmarks.active = lesson.track;
-    try {
-      localStorage.setItem(locationKey, JSON.stringify(bookmarks));
-    } catch {
-      if ($('storageNotice').hidden) storageNotice('浏览器无法保存学习位置，刷新前请导出进度。');
-    }
-  }
-
-  const done = (l) => data.done.includes(l.id);
-  const wrong = (l) => data.wrong.includes(l.id);
-  const other = (track) => (track === 'python' ? 'cpp' : 'python');
-  const firstOpen = (track) => routes[track].find((l) => !done(l));
-  const resume = (track) => byId.get(bookmarks[track]) || firstOpen(track) || routes[track][0];
-
-  function startingLesson() {
-    if (bookmarks.active) return resume(bookmarks.active);
-    const last = byId.get(data.done.at(-1));
-    const track = last?.track || 'python';
-    return firstOpen(track) || firstOpen(other(track)) || last;
   }
 
   function advanceBookmark(l) {
@@ -104,16 +41,11 @@
   let current = startingLesson();
   let review = false;
   const tracks = [...document.querySelectorAll('.track')];
-  const labs = createLabs();
-  const editor = createProjectEditor({ getData: () => data, save, updateProgress });
 
   function updateProgress() {
+    Playground.updateProgress();
     const total = data.done.length;
-    $('xp').textContent = total * 20 + data.projects.length * 50 + ' XP';
-    $('medal').textContent =
-      total === lessons.length ? '双语通关者' : total >= 20 ? '代码探索者' : '新手探险家';
     $('progressText').textContent = '已完成 ' + total + ' / ' + lessons.length + ' 关';
-    $('projectProgress').textContent = data.projects.length + ' / ' + PROJECTS.length + ' 项目';
     $('wrongCount').textContent = data.wrong.length;
     $('wrongBook').disabled = !review && !data.wrong.length;
     $('wrongBook').title = $('wrongBook').disabled ? '暂时没有错题' : '复习两条路线的错题';
@@ -124,16 +56,10 @@
       button.querySelector('.track-end').textContent = count + ' / ' + routes[track].length;
       button.querySelector('.meter span').style.width = (count * 100) / routes[track].length + '%';
     }
-    const target = startingLesson();
-    const fresh = !bookmarks.active && !total && !data.wrong.length;
-    $('startLabel').textContent = fresh ? '开始第一关' : total === lessons.length ? '回顾课程' : '继续学习';
-    $('welcome').textContent = fresh
-      ? '从第一行代码开始，探索 Python 和 C++。'
-      : label[target.track] + ' · 第 ' + (target.index + 1) + ' 关 · ' + target.title;
   }
 
-  function reveal(id) {
-    const node = $(id);
+  function revealLesson() {
+    const node = $('lesson');
     node.focus({ preventScroll: true });
     node.scrollIntoView({ block: 'start' });
   }
@@ -144,10 +70,9 @@
       review = false;
     }
     if (!review) remember(l);
-    if (l.track !== current.track || l.stage !== current.stage) editor.chooseStage(l.track, l.stage);
     current = l;
     render();
-    if (focus) reveal('lesson');
+    if (focus) revealLesson();
   }
 
   function renderMap() {
@@ -157,7 +82,9 @@
     $('wrongBook').setAttribute('aria-pressed', String(review));
     $('stageSelect').value = review ? 'review' : String(stage);
     $('searchLessons').placeholder = review ? '搜索双语错题' : '搜索关卡或代码';
-    const candidates = review ? lessons.filter(wrong) : routes[track].filter((l) => query || l.stage === stage);
+    const candidates = review
+      ? lessons.filter(wrong)
+      : routes[track].filter((l) => query || l.stage === stage);
     const options = candidates.filter((l) =>
       [l.title, l.code, l.intro, label[l.track], STAGES[l.stage].name].some((text) =>
         text.toLowerCase().includes(query)
@@ -183,7 +110,9 @@
     );
     if (!options.length) {
       const cleared = review && !data.wrong.length;
-      list.append(element('p', cleared ? '已清空错题，点击错题本回到课程。' : '没有找到匹配的关卡。', 'muted'));
+      list.append(
+        element('p', cleared ? '已清空错题，点击错题本回到课程。' : '没有找到匹配的关卡。', 'muted')
+      );
     }
     const active = list.querySelector('.active');
     if (active) {
@@ -193,16 +122,16 @@
     }
   }
 
-  function showProject() {
-    editor.chooseStage(current.track, current.stage);
-    reveal('projects');
+  function projectURL(lesson) {
+    const project = PROJECTS.find((p) => p.language === lesson.track && p.stage === lesson.stage);
+    return 'projects.html?project=' + encodeURIComponent(project.id);
   }
 
   function render() {
     updateProgress();
     renderMap();
     const l = current;
-    labs.setTrack(l.track);
+    $('stageProject').href = projectURL(l);
     const article = $('lesson');
     const heading = label[l.track] + ' · ' + STAGES[l.stage].name + ' · 第 ' + (l.index + 1) + ' 关';
     const analogy = element('div', undefined, 'analogy');
@@ -232,12 +161,8 @@
     const bar = element('div', undefined, 'code-label');
     bar.append(element('span', l.track === 'python' ? 'mission.py' : 'mission.cpp'));
     if (relatedLabs[l.id]) {
-      const link = element('button', '单步观察相关实验 →');
-      link.onclick = () => {
-        labs.open(relatedLabs[l.id]);
-        location.hash = 'lab';
-        reveal('lab');
-      };
+      const link = element('a', '单步观察相关实验 →');
+      link.href = 'labs.html?mode=' + relatedLabs[l.id] + '&track=' + l.track;
       bar.append(link);
     }
     const code = element('pre');
@@ -322,6 +247,7 @@
       choices.append(button);
     });
     check.onclick = () => {
+      Playground.syncProgress();
       const yes = selected === l.answer;
       choices.children[selected].classList.add(yes ? 'correct' : 'wrong');
       feedback.className = 'feedback ' + (yes ? 'success' : 'error');
@@ -349,8 +275,8 @@
     actions.append(check, hint, next);
     const end = routes[l.track][l.index + 1]?.stage !== l.stage;
     if (end && !review) {
-      const project = element('button', '挑战本章项目', 'secondary');
-      project.onclick = showProject;
+      const project = element('a', '挑战本章项目', 'secondary');
+      project.href = projectURL(l);
       actions.insertBefore(project, next);
     }
     root.append(element('h3', '预测输出'), element('p', l.question), choices, feedback, actions);
@@ -442,72 +368,17 @@
       openLesson(routes[current.track].find(wrong) || lessons.find(wrong) || current, { focus: false });
     }
   };
-  tracks.forEach((b) => (b.onclick = () => openLesson(resume(b.dataset.track), { reset: true, focus: false })));
-  $('start').onclick = () => openLesson(startingLesson(), { reset: true });
-  $('stageProject').onclick = showProject;
+  tracks.forEach(
+    (b) => (b.onclick = () => openLesson(resume(b.dataset.track), { reset: true, focus: false }))
+  );
 
-  $('exportProgress').onclick = () => {
-    try {
-      const blob = new Blob([codec.encode(data)], { type: 'application/json' });
-      const a = element('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = 'codeplayground-progress.json';
-      a.click();
-      setTimeout(() => URL.revokeObjectURL(a.href), 1000);
-      $('progressMessage').textContent = '已导出当前浏览器学习进度。';
-    } catch (e) {
-      $('progressMessage').textContent = '导出失败：' + e.message;
-    }
-  };
-  $('chooseBackup').onclick = () => $('importProgress').click();
-  $('importProgress').onchange = async (e) => {
-    const file = e.target.files[0];
-    if (!file) return;
-    try {
-      if (file.size > ProgressStore.MAX_BACKUP_BYTES) throw Error('文件过大（上限 3 MiB）');
-      const incoming = codec.decode(await file.text());
-      if (blocked && !confirm('本机原进度读取失败。要用导入的备份和本页进度替换原记录吗？')) return;
-      blocked = false;
-      data = codec.merge(data, incoming);
-      const stored = save();
-      // Refresh the open project in place. A backup must not switch an editor mid-task.
-      editor.refresh();
-      if (!bookmarks.active && !review) current = startingLesson();
-      render();
-      $('progressMessage').textContent = stored
-        ? '进度已合并，当前草稿优先保留。'
-        : '已合并到本页，本机保存失败，请导出备份。';
-    } catch (error) {
-      $('progressMessage').textContent = '导入失败：' + error.message;
-    } finally {
-      e.target.value = '';
-    }
-  };
-
-  const links = [...document.querySelectorAll('nav a[href^="#"]')];
-  let highlighted;
-  function markSection() {
-    const top = document.querySelector('.topbar').offsetHeight + 30;
-    const bottom = window.scrollY + innerHeight >= document.documentElement.scrollHeight - 2;
-    let link = links[0];
-    for (const item of links) {
-      if (document.querySelector(item.hash).getBoundingClientRect().top <= top) link = item;
-    }
-    // On tall screens the last two panels can share the same scroll position.
-    if (bottom) {
-      const atLab = location.hash === '#lab' && $('lab').getBoundingClientRect().top >= 0;
-      link = atLab ? links.find((a) => a.hash === '#lab') : links.at(-1);
-    }
-    if (link === highlighted) return;
-    highlighted?.removeAttribute('aria-current');
-    link.setAttribute('aria-current', 'location');
-    highlighted = link;
+  if (new URLSearchParams(location.search).get('review') === '1' && data.wrong.length) {
+    review = true;
+    current = routes[current.track].find(wrong) || lessons.find(wrong);
   }
-  window.addEventListener('scroll', markSection, { passive: true });
-  window.addEventListener('resize', markSection);
-  window.addEventListener('hashchange', markSection);
-  editor.chooseStage(current.track, current.stage);
+  document.addEventListener('playground:progress', () => {
+    updateProgress();
+    renderMap();
+  });
   render();
-  $('start').disabled = false;
-  markSection();
 })();

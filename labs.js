@@ -1,10 +1,15 @@
 // Each frame describes the state after one teaching step. No learner code runs here.
-function createLabs() {
+(() => {
   'use strict';
+  const { startingLesson, label } = Playground;
   const root = document.getElementById('lab');
   root.innerHTML = `
     <div class="lab-heading">
-      <div><span class="eyebrow">INTERACTIVE LAB</span><h2>看见程序的运行过程</h2></div>
+      <div class="lab-title"><span class="eyebrow">INTERACTIVE LAB</span><h1>交互实验</h1></div>
+      <div class="lab-languages" role="group" aria-label="实验语言">
+        <button data-track="python">Python</button>
+        <button data-track="cpp">C++</button>
+      </div>
       <label>选择实验
         <select id="labMode">
           <option value="loop">循环累加</option>
@@ -45,7 +50,10 @@ function createLabs() {
   const progress = get('labProgress');
   const range = get('loopRange');
   const cells = get('cells');
-  let python = true;
+  const languages = root.querySelectorAll('.lab-languages button');
+  const params = new URLSearchParams(location.search);
+  let track = params.get('track');
+  if (!Object.hasOwn(label, track)) track = startingLesson().track;
   let frames;
   let step;
 
@@ -59,9 +67,10 @@ function createLabs() {
   function loop() {
     const count = Number(range.value);
     const values = Array.from({ length: count }, (_, i) => i + 1);
-    const code = python
-      ? ['total = 0', `for i in range(1, ${count + 1}):`, '    total += i']
-      : ['int total = 0;', `for (int i = 1; i <= ${count}; ++i) {`, '    total += i;', '}'];
+    const code =
+      track === 'python'
+        ? ['total = 0', `for i in range(1, ${count + 1}):`, '    total += i']
+        : ['int total = 0;', `for (int i = 1; i <= ${count}; ++i) {`, '    total += i;', '}'];
     let total = 0;
     const states = [0, ...values].map((i) => {
       const before = total;
@@ -75,29 +84,31 @@ function createLabs() {
         draw: () => values.map((n) => cell(n, n === i ? 'current' : n < i ? 'done' : '')),
       };
     });
-    const description = python
-      ? `range(1, ${count + 1}) 不包含 ${count + 1}，所以 i 从 1 取到 ${count}。每一步把 i 加到 total 里。`
-      : `条件 i <= ${count} 包含等号，所以 i 从 1 取到 ${count}。每一步把 i 加到 total 里。`;
+    const description =
+      track === 'python'
+        ? `range(1, ${count + 1}) 不包含 ${count + 1}，所以 i 从 1 取到 ${count}。每一步把 i 加到 total 里。`
+        : `条件 i <= ${count} 包含等号，所以 i 从 1 取到 ${count}。每一步把 i 加到 total 里。`;
     return { code, states, description };
   }
 
   function sort() {
     const a = [5, 2, 4, 1, 3];
-    const code = python
-      ? [
-          'a = [5, 2, 4, 1, 3]',
-          'for end in range(len(a)-1, 0, -1):',
-          '    for i in range(end):',
-          '        if a[i] > a[i+1]:',
-          '            a[i], a[i+1] = a[i+1], a[i]',
-        ]
-      : [
-          'int a[] = {5, 2, 4, 1, 3};',
-          'for (int end = 4; end > 0; --end)',
-          '    for (int i = 0; i < end; ++i)',
-          '        if (a[i] > a[i+1])',
-          '            std::swap(a[i], a[i+1]);',
-        ];
+    const code =
+      track === 'python'
+        ? [
+            'a = [5, 2, 4, 1, 3]',
+            'for end in range(len(a)-1, 0, -1):',
+            '    for i in range(end):',
+            '        if a[i] > a[i+1]:',
+            '            a[i], a[i+1] = a[i+1], a[i]',
+          ]
+        : [
+            'int a[] = {5, 2, 4, 1, 3};',
+            'for (int end = 4; end > 0; --end)',
+            '    for (int i = 0; i < end; ++i)',
+            '        if (a[i] > a[i+1])',
+            '            std::swap(a[i], a[i+1]);',
+          ];
     const states = [];
     let swaps = 0;
     function snapshot(line, note, pair = []) {
@@ -136,15 +147,16 @@ function createLabs() {
   }
 
   function stack() {
-    const code = python
-      ? ['def total(n):', '    if n == 0: return 0', '    return n + total(n - 1)', 'total(3)']
-      : [
-          'int total(int n) {',
-          '    if (n == 0) return 0;',
-          '    return n + total(n - 1);',
-          '}',
-          'int result = total(3);',
-        ];
+    const code =
+      track === 'python'
+        ? ['def total(n):', '    if n == 0: return 0', '    return n + total(n - 1)', 'total(3)']
+        : [
+            'int total(int n) {',
+            '    if (n == 0) return 0;',
+            '    return n + total(n - 1);',
+            '}',
+            'int result = total(3);',
+          ];
     const states = [];
     const calls = [];
     function snapshot(line, note, value) {
@@ -187,20 +199,27 @@ function createLabs() {
   }
 
   function alias() {
-    const code = python ? ['a = [5]', 'b = a', 'b[0] = 8'] : ['int a = 5;', 'int& b = a;', 'b = 8;'];
-    const description = python
-      ? 'a 和 b 可以指向同一个列表。通过 b 修改列表元素，再看看 a 读到什么。'
-      : '引用 b 是变量 a 的另一个名字。通过 b 赋值，再看看 a 读到什么。';
-    const notes = python
-      ? [
-          '创建列表 [5]，把它绑定到名字 a。',
-          'b 和 a 指向同一个列表，列表没有被复制。',
-          '把 b[0] 改为 8，a[0] 也读到 8。',
-        ]
-      : ['创建整型变量 a，初始值为 5。', '声明引用 b，让它成为 a 的别名。', '通过 b 写入 8，a 的值也变为 8。'];
+    const code =
+      track === 'python' ? ['a = [5]', 'b = a', 'b[0] = 8'] : ['int a = 5;', 'int& b = a;', 'b = 8;'];
+    const description =
+      track === 'python'
+        ? 'a 和 b 可以指向同一个列表。通过 b 修改列表元素，再看看 a 读到什么。'
+        : '引用 b 是变量 a 的另一个名字。通过 b 赋值，再看看 a 读到什么。';
+    const notes =
+      track === 'python'
+        ? [
+            '创建列表 [5]，把它绑定到名字 a。',
+            'b 和 a 指向同一个列表，列表没有被复制。',
+            '把 b[0] 改为 8，a[0] 也读到 8。',
+          ]
+        : [
+            '创建整型变量 a，初始值为 5。',
+            '声明引用 b，让它成为 a 的别名。',
+            '通过 b 写入 8，a 的值也变为 8。',
+          ];
     const states = notes.map((note, index) => {
       const value = index === 2 ? 8 : 5;
-      const display = python ? `[${value}]` : String(value);
+      const display = track === 'python' ? `[${value}]` : String(value);
       return {
         line: index + 1,
         note,
@@ -242,7 +261,10 @@ function createLabs() {
     get('labRangeWrap').hidden = mode.value !== 'loop';
     get('loopCount').value = range.value;
     get('labDesc').textContent = experiment.description;
-    get('labLanguage').textContent = (python ? 'Python' : 'C++') + ' · 代码片段';
+    for (const button of languages) {
+      button.setAttribute('aria-pressed', String(button.dataset.track === track));
+    }
+    get('labLanguage').textContent = label[track] + ' · 代码片段';
     get('simTitle').textContent = mode.selectedOptions[0].textContent;
     cells.dataset.mode = mode.value;
     const pre = get('labCode');
@@ -256,22 +278,32 @@ function createLabs() {
     show(index);
   }
 
-  mode.onchange = range.oninput = () => prepare(0);
+  // Keep the experiment shareable without changing the classroom bookmark.
+  function selectExperiment(index) {
+    prepare(index);
+    const url = new URL(location.href);
+    url.searchParams.set('mode', mode.value);
+    url.searchParams.set('track', track);
+    try {
+      history.replaceState(history.state, '', url);
+    } catch {
+      // Some browsers restrict URL changes on file:// pages.
+    }
+  }
+
+  for (const button of languages) {
+    button.onclick = () => {
+      track = button.dataset.track;
+      selectExperiment(step);
+    };
+  }
+  mode.onchange = () => selectExperiment(0);
+  range.oninput = () => prepare(0);
   progress.oninput = () => show(progress.valueAsNumber);
   get('prevStep').onclick = () => show(step - 1);
   get('step').onclick = () => show(step + 1);
   get('resetLab').onclick = () => show(0);
+  const initialMode = params.get('mode');
+  mode.value = Object.hasOwn(experiments, initialMode) ? initialMode : 'loop';
   prepare(0);
-  return {
-    setTrack(track) {
-      if (python === (track === 'python')) return;
-      python = track === 'python';
-      prepare(step);
-    },
-    open(name) {
-      if (!Object.hasOwn(experiments, name)) return;
-      mode.value = name;
-      prepare(0);
-    },
-  };
-}
+})();

@@ -1,9 +1,10 @@
-'use strict';
-
 // A single editor stays mounted while the connection check or a submission is in flight.
-function createProjectEditor({ getData, save, updateProgress }) {
+(() => {
+  'use strict';
+  const { getData, save, updateProgress, startingLesson } = Playground;
   const select = document.getElementById('projectSelect');
   const panel = document.getElementById('projectContent');
+  const projectKey = 'codeplayground:project';
   const staticSite = document.documentElement.dataset.hosting === 'static';
   const canConnect = !staticSite && ['http:', 'https:'].includes(location.protocol);
   const encoder = new TextEncoder();
@@ -25,7 +26,7 @@ function createProjectEditor({ getData, save, updateProgress }) {
     <div class="project-content">
       <div class="project-description">
         <span class="project-badge"></span>
-        <h3></h3>
+        <h2></h2>
         <p class="story"></p>
         <strong>任务目标</strong>
         <p class="requirements"></p>
@@ -60,7 +61,7 @@ function createProjectEditor({ getData, save, updateProgress }) {
           <pre>docker build -t codeplayground-judge:1 .
 python3 server.py</pre>
           <p>Windows 可用 py server.py。打开 http://127.0.0.1:8765/ 后即可判题。</p>
-          <p>若从离线页面切换到本机服务，请先导出进度，再到新页面导入，带上你的草稿。</p>
+          <p>从离线页面切换到本机服务前，请在<a href="progress.html">进度管理</a>中导出进度，再到本机服务页面导入草稿。</p>
         </details>
         <p class="project-status" role="status"></p>
         <ul class="judge-results"></ul>
@@ -79,7 +80,7 @@ python3 server.py</pre>
     find('.judge-help').innerHTML = `
       <summary>如何在本机验证代码？</summary>
       <p>把代码复制到电脑上的 Python 或 C++ 编辑器，用示例输入运行，和预期输出对照。</p>
-      <p>如果有本地版，可在下方「学习进度」中导出进度，再到本地版导入草稿并运行测试。</p>`;
+      <p>如果有本地版，可在<a href="progress.html">进度管理</a>中导出进度，再到本地版导入草稿并运行测试。</p>`;
   }
   code.maxLength = ProgressStore.MAX_DRAFT_UNITS;
   const language = (p) => (p.language === 'python' ? 'Python' : 'C++');
@@ -87,6 +88,8 @@ python3 server.py</pre>
   select.replaceChildren(...PROJECTS.map((p) => new Option('', p.id)));
 
   function showCompletion() {
+    document.getElementById('projectProgress').textContent =
+      getData().projects.length + ' / ' + PROJECTS.length + ' 项目';
     PROJECTS.forEach((p, i) => {
       select.options[i].text =
         (complete(p) ? '✓ ' : '') + language(p) + ' · ' + STAGES[p.stage].name + ' · ' + p.title;
@@ -151,7 +154,7 @@ python3 server.py</pre>
   function choose(p) {
     project = p;
     select.value = p.id;
-    find('h3').textContent = p.title;
+    find('h2').textContent = p.title;
     find('.story').textContent = p.story;
     find('.requirements').textContent = p.requirements;
     find('.examples div:first-child pre').textContent = p.example.input.trimEnd() || '（空）';
@@ -162,9 +165,15 @@ python3 server.py</pre>
     find('#draftStatus').textContent = draft === undefined ? '初始模板' : '本地草稿';
     showCompletion();
     showState();
+    try {
+      localStorage.setItem(projectKey, p.id);
+    } catch {
+      // A project bookmark is optional. Draft storage has its own warning.
+    }
   }
 
   function saveDraft() {
+    Playground.syncProgress();
     if (code.value === project.starter) delete getData().drafts[project.id];
     else getData().drafts[project.id] = code.value;
     const stored = save();
@@ -258,6 +267,7 @@ python3 server.py</pre>
       );
       if (!Array.isArray(result.cases)) throw new Error('判题结果格式错误');
       receipts.set(submitted.id, { ...result, source });
+      Playground.syncProgress();
       if (result.status === 'pass' && !complete(submitted)) {
         getData().projects.push(submitted.id);
         save();
@@ -269,7 +279,9 @@ python3 server.py</pre>
         token = null;
       if (!token) {
         connection =
-          error.name === 'AbortError' ? '判题请求超时，请重新连接。' : '判题服务不可用，请检查服务后重新连接。';
+          error.name === 'AbortError'
+            ? '判题请求超时，请重新连接。'
+            : '判题服务不可用，请检查服务后重新连接。';
         receipts.delete(submitted.id);
       } else {
         receipts.set(submitted.id, { source, message: '无法判题：' + error.message, cases: [] });
@@ -280,20 +292,35 @@ python3 server.py</pre>
     }
   };
 
-  select.onchange = () => choose(PROJECTS.find((p) => p.id === select.value));
-  choose(PROJECTS[0]);
+  function initialProject() {
+    const id = new URLSearchParams(location.search).get('project');
+    const linked = PROJECTS.find((p) => p.id === id);
+    if (linked) return linked;
+    try {
+      const last = localStorage.getItem(projectKey);
+      const saved = PROJECTS.find((p) => p.id === last);
+      if (saved) return saved;
+    } catch {
+      // Fall back to the current chapter when storage is unavailable.
+    }
+    const lesson = startingLesson();
+    return PROJECTS.find((p) => p.language === lesson.track && p.stage === lesson.stage) || PROJECTS[0];
+  }
+
+  select.onchange = () => {
+    choose(PROJECTS.find((p) => p.id === select.value));
+    const url = new URL(location.href);
+    url.searchParams.set('project', project.id);
+    try {
+      history.replaceState(history.state, '', url);
+    } catch {
+      // Some browsers restrict URL changes on file:// pages.
+    }
+  };
+  choose(initialProject());
+  document.addEventListener('playground:progress', showCompletion);
   if (canConnect) {
     retry.onclick = detectJudge;
     detectJudge();
   }
-  return {
-    chooseStage(track, stage) {
-      const match = PROJECTS.find((p) => p.language === track && p.stage === stage);
-      if (match && match !== project) choose(match);
-    },
-    refresh() {
-      resets.clear();
-      choose(project);
-    },
-  };
-}
+})();
